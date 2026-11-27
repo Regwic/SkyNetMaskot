@@ -11,18 +11,89 @@ const textOnly=new URLSearchParams(location.search).get('compare')==='text';
 let mode='home',busy=false;
 const current=()=>states[mode];
 const save=()=>localStorage.setItem('luch-v1',JSON.stringify(states));
-function say(text,role='bot'){current().messages.push([role,text]);}
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+let pendingReplies=[];
+let renderedMode;
+let panelSignature='';
+function scrollChat(force=false){
+ const scroller=document.querySelector('.chat-scroll');
+ if(force||scroller.scrollHeight-scroller.scrollTop-scroller.clientHeight<150){
+   requestAnimationFrame(()=>scroller.scrollTo({top:scroller.scrollHeight,behavior:reducedMotion.matches?'instant':'smooth'}));
+ }
+}
+function renderMessages(){
+ const history=get('history');
+ if(renderedMode!==mode){history.replaceChildren();renderedMode=mode;}
+ const messages=current().messages;
+ while(history.children.length>messages.length)history.lastChild.remove();
+ messages.forEach(([role,text],index)=>{
+   let message=history.children[index];
+   if(message?.dataset.role===role&&message.textContent===text)return;
+   const bubble=node('p',text);
+   bubble.className='bubble '+role;
+   bubble.dataset.role=role;
+   if(message)message.replaceWith(bubble);else history.append(bubble);
+ });
+}
+function say(text,role='bot'){
+ if(busy&&role!=='user'){pendingReplies.push([role,text]);return;}
+ current().messages.push([role,text]);
+ if(role==='user'){renderMessages();scrollChat(true);}
+}
+function showActivity(active,label='Готовлю ответ'){
+ const chat=document.querySelector('.chat');
+ let status=get('thinking-status');
+ if(!status){
+   status=node('div');status.id='thinking-status';status.className='thinking-status';
+   status.setAttribute('role','status');
+   const dots=node('span');dots.className='thinking-dots';dots.setAttribute('aria-hidden','true');
+   dots.append(node('i'),node('i'),node('i'));
+   const text=node('span');text.className='thinking-label';
+   status.append(dots,text);
+   get('history').after(status);
+ }
+ status.querySelector('.thinking-label').textContent=label;
+ status.hidden=!active;
+ chat.setAttribute('aria-busy',String(active));
+ document.getElementById('blob')?.classList.toggle('thinking',active);
+ const send=get('chat-form').querySelector('button');
+ send.classList.toggle('sending',active);
+}
+function activityLabel(){
+ const step=current().step;
+ if(step==='address')return 'Проверяю адрес';
+ if(step==='inn')return 'Ищу компанию';
+ if(step==='router')return 'Сравниваю тариф и роутер';
+ if(step.endsWith('form')||step==='business-review'||step==='coverage')return 'Сохраняю выбранные условия';
+ return 'Готовлю ответ';
+}
 function button(text,action,cls){const b=node('button',text);b.type='button';b.className=cls??'';b.onclick=action;return b;}
 function card(title,...items){const n=node('article');n.className='card';n.append(node('h3',title),...items);return n;}
 function row(parent,cls){const n=node('div');n.className=cls;parent.append(n);return n;}
 function input(label,value='',type='text'){const wrap=node('label',label);const field=node('input');field.type=type;field.value=value;wrap.append(field);return [wrap,field];}
 function check(label,value){const [wrap,field]=input(label,'','checkbox');wrap.className='check';field.checked=!!value;wrap.prepend(field);return [wrap,field];}
 
-async function action(run){
+async function action(run,description){
  if(busy)return;
- busy=true;render();
- try{await run();}catch(error){say(error.message||'Попробуйте ещё раз.');}
- finally{busy=false;save();render();}
+ busy=true;
+ pendingReplies=[];
+ const started=performance.now();
+ const label=description??activityLabel();
+ render();
+ showActivity(true,label);
+ scrollChat(true);
+ try{await run();}catch(error){say(error.message||'Попробуйте ещё раз.','error');}
+ finally{
+   // Keep fast local updates legible and avoid a flashing activity indicator.
+   const remaining=420-(performance.now()-started);
+   if(remaining>0)await new Promise(resolve=>setTimeout(resolve,remaining));
+   current().messages.push(...pendingReplies);
+   pendingReplies=[];
+   busy=false;
+   save();
+   render();
+   scrollChat(true);
+ }
 }
 function address(text){
  const s=current(),house=findAddress(text);
@@ -45,7 +116,7 @@ function setRouter(id){
  const s=current();s.router=id;s.replace=false;results();
  say(id==='unknown'?'Модель нужно уточнить. Её обычно пишут на наклейке снизу. Пока покажу варианты с отметкой о проверке.':'Сравним, что изменится, если оставить ваш роутер или выбрать замену.');
 }
-function reset(){states[mode]=fresh(mode);save();render();}
+function reset(){states[mode]=fresh(mode);renderedMode=undefined;save();render();scrollChat(true);}
 async function draft(data){
  const s=current();s.draft=await api('draft',data);s.step='done';
  say(data.kind==='coverage'?'Запрос на проверку сохранён.':'Черновик заявки сохранён.');
@@ -157,7 +228,7 @@ function renderBusiness(p,s){
      if(result.manual||(!result.area&&!result.zones?.length)){say('Укажите площадь и зоны вручную.');return;}
      s.area=result.area??s.area;s.zones=result.zones?.join(', ')||s.zones;
      say('Распознал данные плана. Проверьте и исправьте их в карточке.');
-     });
+     },'Читаю планировку');
    };
    r.append(nameWrap,profileLabel,addrWrap,areaWrap,zonesWrap,fileWrap,aWrap,bWrap,button('Открыть бриф',()=>action(()=>{
      sync();if(!s.name?.trim()||!s.address?.trim()||!s.first||!s.second||Number(s.first)<0||Number(s.second)<0)throw new Error('Заполните компанию, адрес и оба поля нагрузки.');
@@ -172,18 +243,34 @@ function renderBusiness(p,s){
  }
 }
 function render(){
- const s=current(),h=get('history'),p=get('panel');
+ const s=current(),p=get('panel');
  get('intro').textContent=mode==='home'?'Подберём домашний интернет и проверим, какую скорость пропустит ваш роутер.':'Соберём требования к интернету для бизнеса и подготовим заявку.';
  for(const b of document.querySelectorAll('[data-mode]')){b.setAttribute('aria-pressed',String(b.dataset.mode===mode));b.disabled=busy;}
- h.replaceChildren(...s.messages.map(([role,text])=>{const n=node('p',text);n.className='bubble '+role;return n;}));h.scrollTop=h.scrollHeight;
- p.replaceChildren();p.className='panel';
+ renderMessages();
+ p.replaceChildren();p.className='panel';p.dataset.step=s.step;
  if(s.step==='done')p.append(node('h3','Сохранено'),node('p','Номер '+s.draft.id),node('p',s.draft.record.address),
    node('p',[s.draft.record.plan?.name,s.draft.record.router?.name,s.draft.record.name].filter(Boolean).join(' · ')),button('Начать заново',reset));
  else if(mode==='home')renderHome(p,s);else renderBusiness(p,s);
+ if(s.step==='done'){
+   const confirmation=node('span','✓');
+   confirmation.className='confirmation-icon';
+   confirmation.setAttribute('aria-hidden','true');
+   p.prepend(confirmation);
+ }
  const form=get('chat-form');form.hidden=!(mode==='home'?['address','needs','router'].includes(s.step):s.step==='inn');
  for(const el of [...form.elements,...p.querySelectorAll('button,input,select')])el.disabled=busy;
- if(busy)p.append(node('small','Луч обрабатывает запрос…'));
+ showActivity(busy);
+ p.inert=busy;
+ p.classList.toggle('panel-busy',busy);
+ const signature=mode+'|'+s.step+'|'+p.innerHTML;
+ if(!busy&&signature!==panelSignature){
+   if(!reducedMotion.matches)p.animate(
+     [{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'translateY(0)'}],
+     {duration:300,easing:'cubic-bezier(.2,.7,.2,1)'}
+   );
+   panelSignature=signature;
+ }
 }
-for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{mode=b.dataset.mode;get('message').value='';render();};
+for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{mode=b.dataset.mode;get('message').value='';render();scrollChat(true);};
 get('chat-form').onsubmit=event=>{event.preventDefault();const input=get('message'),text=input.value.trim();if(!text)return;input.value='';action(()=>submit(text));};
 render();
