@@ -7,22 +7,13 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <header class="site-header">
-    <a class="brand" href="#top">SkyNet<span>.</span></a>
-    <nav class="page-links" aria-label="Разделы страницы">
-      <a href="#assistant">Подключение</a>
-      <a href="#tariffs">Тарифы</a>
-      <a href="#equipment">Оборудование</a>
-    </nav>
-    <a class="phone" href="tel:+78123862020">+7 (812) 386-20-20</a>
-  </header>
   <main id="top" class="landing">
     <div class="first-screen">
       <aside class="hero">
         <span class="eyebrow">Интернет в Санкт-Петербурге</span>
         <h1>Домашний интернет</h1>
         <p>Узнай, какие тарифы доступны в твоём доме и подойдёт ли твой роутер.</p>
-        <a class="hero-link" href="#tariffs">Смотреть тарифы</a>
+        <a class="hero-link" href="#skynet">Смотреть тарифы</a>
         <div class="mascot" aria-hidden="true"><i></i><i></i></div>
       </aside>
       <section id="assistant" class="chat" aria-label="Чат с Лучом">
@@ -46,18 +37,41 @@
         </form>
       </section>
     </div>
-    <section id="tariffs" class="catalog">
-      <div class="section-heading">
-        <h2>Тарифы для дома</h2>
-        <p>Учебные цены прототипа. Доступность Луч проверит по адресу.</p>
-      </div>
-      <div id="catalog-plans" class="tariff-grid"></div>
-    </section>
-    <section id="equipment" class="equipment">
-      <div><h2>Подойдёт ли мой роутер?</h2><p>Введи модель в чат, чтобы сравнить свой роутер с заменой.</p></div>
-      <a class="hero-link" href="#assistant">Спросить Луча</a>
-    </section>
   </main>
+  <div id="skynet" class="original">
+    <div class="legacy-top"><div class="legacy-width">
+      <span class="age">18+</span><a href="https://skynet.ru/o-kompanii/">О компании</a><a class="active" href="https://skynet.ru/">Для квартиры</a><a href="https://skynet.ru/internet-v-chastnyj-dom/">Для частного дома</a><a href="https://skynet.ru/biznes/">Для бизнеса</a>
+      <a class="legacy-phone" href="tel:+78123862020">♧ +7 (812) 386-20-20</a><a class="account" href="https://lk.sknt.ru/">Личный кабинет</a>
+    </div></div>
+    <nav class="legacy-menu legacy-width" aria-label="Разделы SkyNet">
+      <a class="legacy-logo" href="https://skynet.ru/"><small>net</small><b><em>S</em>ky<span>❯</span></b><strong>telecom</strong></a>
+      <a href="#tariffs"><i>⚡</i>Интернет</a><a href="#tv"><i>▣</i>ТВ и Кино</a><a href="#equipment"><i>▤</i>Оборудование</a><a href="#assistant"><i>♥</i>Подключиться</a><a href="https://skynet.ru/oplata/"><i>▰</i>Оплата</a><a href="https://skynet.ru/kontakty/"><i>♧</i>Контакты</a>
+    </nav>
+    <div class="legacy-green"><nav class="legacy-width" aria-label="Услуги интернета">
+      <a href="https://skynet.ru/internet/antivirus/">Антивирусная защита</a><a href="#services">Дополнительные сервисы</a><a href="#equipment">Оборудование</a><a href="#tariffs">Интернет тарифы</a>
+    </nav></div>
+    <div class="legacy-width legacy-content">
+      <section id="tariffs">
+        <h2>Подключить домашний интернет</h2>
+        <p>Любите общаться в сети, в восторге от онлайн-игр или работаете из дома? У нас есть решение для каждого! Выбирайте условия подключения, которые подходят именно вам, и пользуйтесь высокоскоростным интернетом в Санкт-Петербурге.</p>
+        <p>Или доверьтесь профессионалам, и оставьте <a href="#assistant">заявку на подключение</a> прямо сейчас. Мы оперативно свяжемся с вами, ответим на все вопросы и подберем подходящий тариф.</p>
+        <p>Специальные тарифы для Выборгского района Ленинградской области — <a href="https://skynet.ru/internet/tarify/">узнать подробнее о тарифах</a>.</p>
+        <div id="catalog-plans" class="legacy-grid"></div>
+      </section>
+      <section id="tv" class="legacy-section">
+        <h2>Цифровое телевидение</h2>
+        <div class="legacy-links"><a href="https://skynet.ru/tv/">Тарифы ТВ</a><a href="https://skynet.ru/vse-oborudovanie/">ТВ оборудование</a><a href="https://skynet.ru/tv/">Как смотреть ТВ</a></div>
+      </section>
+      <section id="equipment" class="legacy-section">
+        <h2>Оборудование</h2>
+        <div class="legacy-links"><a href="https://skynet.ru/vse-oborudovanie/internet/">Cudy WR3000</a><a href="https://skynet.ru/vse-oborudovanie/internet/">TP-Link Deco M4</a><a href="https://skynet.ru/vse-oborudovanie/internet/">PowerLine Tenda PH6</a></div>
+      </section>
+      <section id="services" class="legacy-section">
+        <h2>Дополнительные сервисы</h2>
+        <a href="https://skynet.ru/internet/">Открыть оригинальную страницу SkyNet</a>
+      </section>
+    </div>
+  </div>
   <footer>Луч · SkyNet <span>Учебный прототип для хакатона</span></footer>
   <script type="module" src="/app.mjs"></script>
 </body>

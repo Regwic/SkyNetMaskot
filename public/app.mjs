@@ -189,8 +189,26 @@ get('chat-form').onsubmit=event=>{event.preventDefault();const input=get('messag
 render();
 
 const catalog=get('catalog-plans');
-for(const plan of Object.values(plans)){
- const speed=node('p',plan.speed+' Мбит/с');speed.className='speed';
- const price=node('p',plan.price+' ₽/мес.'+(plan.months?' первые '+plan.months+' мес., затем '+plan.after+' ₽/мес.':''));
- catalog.append(card(plan.name,speed,price));
+const originalOffers=[
+ ['Хочу СкайНэт 100','100','325','Стабильный интернет для общения, учебы и работы.','hochu-skynet-100','Акция'],
+ ['Хочу СкайНэт 400','400','575','Оптимальный вариант для стриминга и онлайн-игр.','hochu-skynet-400','Акция'],
+ ['Хочу СкайНэт 1000','1000','540','Гигабитная скорость для максимальных возможностей.','hochu-skynet-1000','Акция'],
+ ['T-100 / T-250','100–250','от 700','Скорость зависит от адреса и технологии подключения.','',''],
+ ['T-400 / T-500','400–500','от 850','Скорость зависит от адреса и технологии подключения.','','Скидка 50%'],
+ ['T-800 / T-1000','800–1000','от 1000','Скорость зависит от адреса и технологии подключения.','','Скидка 50%']
+];
+for(const [name,speed,price,description,slug,badge] of originalOffers){
+ const offer=node('article');offer.className='legacy-offer';
+ const title=row(offer,'legacy-offer-title');title.append(node('h3',name));if(badge)title.append(node('span',badge));
+ const values=row(offer,'legacy-values');
+ const speedValue=node('strong',speed);speedValue.append(node('small','Мбит/сек'));
+ const priceValue=node('b',price);priceValue.append(node('small','руб/мес'));
+ values.append(speedValue,priceValue);
+ const icons=row(offer,'legacy-icons');icons.setAttribute('aria-hidden','true');
+ for(const icon of ['⚡','▣','▸',...(speed==='100'?[]:['IP'])])icons.append(node('span',icon));
+ offer.append(node('p',description+' Акция или тариф доступен по ограниченному списку адресов.'));
+ const details=node('a','узнать подробнее');
+ details.href='https://skynet.ru/internet/tarify/'+(slug?slug+'/':'');
+ offer.append(details);
+ catalog.append(offer);
 }
