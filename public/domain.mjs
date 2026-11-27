@@ -1,0 +1,42 @@
+export const plans = {
+  basic: {name:'Базовый', speed:100, price:700},
+  promo: {name:'Старт 100', speed:100, price:325, months:3, after:700},
+  fast: {name:'Семейный', speed:500, price:850},
+  giga: {name:'Гигабит', speed:1000, price:1100}
+};
+export const addresses = [
+  {name:'ул. Репищева, 20', key:'репищева 20', plans:['basic','fast']},
+  {name:'пр. Медиков, 3', key:'медиков 3', plans:['basic','fast','giga']},
+  {name:'ул. Профессора Попова, 5', key:'профессора попова 5', plans:['promo','fast']}
+];
+export const routers = {
+  old: {name:'TP-Link TL-WR841N', wan:100, lan:100, wifi:'Wi-Fi 4, 2,4 ГГц'},
+  new: {name:'Cudy WR3000', wan:1000, lan:1000, wifi:'Wi-Fi 6, 2,4 и 5 ГГц', price:3500},
+  unknown: {name:'Модель не подтверждена'}
+};
+export function findAddress(value) {
+  const key = value.toLowerCase().replace(/ё/g,'е').replace(/(?:улица|проспект|ул\.|пр\.|дом|д\.|,)/g,' ').replace(/\s+/g,' ').trim();
+  return addresses.find(a=>a.key===key);
+}
+export function recommend(address,{people=1,calls=false,video=false,games=false}) {
+  if (!address) return [];
+  const need = games ? (people>=4 && calls ? 1000 : 500) : (people>=4 && calls && video ? 500 : 100);
+  const available = [...address.plans].sort((a,b)=>plans[a].speed-plans[b].speed || (plans[a].after??plans[a].price)-(plans[b].after??plans[b].price));
+  const primary=available.find(id=>plans[id].speed>=need)??available.at(-1);
+  const other=available.filter(id=>id!==primary).sort((a,b)=>Math.abs(plans[a].speed-need)-Math.abs(plans[b].speed-need))[0];
+  return [primary,other].filter(Boolean);
+}
+export function ceiling(plan, router, wireless = false) {
+  if (!router.wan) return null;
+  return Math.min(plan.speed, router.wan, wireless ? Infinity : router.lan);
+}
+export function validInn(value) {
+  if (!/^\d{10}$/.test(value)) return false;
+  const weights=[2,4,10,3,5,9,4,6,8];
+  return weights.reduce((sum,weight,i)=>sum+weight*Number(value[i]),0)%11%10===Number(value[9]);
+}
+
+export const demoCompanies={
+  '7800000002':{name:'Студия «Сетка»',profile:'studio',demo:true,okved:'74.10'},
+  '7800000010':{name:'Ресторан «Маяк»',profile:'restaurant',demo:true,okved:'56.10'}
+};
