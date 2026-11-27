@@ -187,3 +187,10 @@ function render(){
 for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{mode=b.dataset.mode;get('message').value='';render();};
 get('chat-form').onsubmit=event=>{event.preventDefault();const input=get('message'),text=input.value.trim();if(!text)return;input.value='';action(()=>submit(text));};
 render();
+
+const catalog=get('catalog-plans');
+for(const plan of Object.values(plans)){
+ const speed=node('p',plan.speed+' Мбит/с');speed.className='speed';
+ const price=node('p',plan.price+' ₽/мес.'+(plan.months?' первые '+plan.months+' мес., затем '+plan.after+' ₽/мес.':''));
+ catalog.append(card(plan.name,speed,price));
+}
