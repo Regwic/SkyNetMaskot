@@ -1,0 +1,7 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Заявки · Луч</title>
+<style>body{margin:0;background:#f4f6f2;color:#263b30;font:16px/1.5 system-ui}main{max-width:1000px;margin:40px auto;padding:0 20px}h1{margin-bottom:8px}input,button,select{font:inherit;padding:10px;border:1px solid #bac9b4;border-radius:6px}button{cursor:pointer;background:#d7edbe}article{background:white;border:1px solid #dbe5d4;padding:20px;margin:20px 0;border-radius:12px}h2{margin-top:0}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}#status{min-height:24px}.toolbar{display:flex;gap:8px;flex-wrap:wrap}label{display:grid;gap:4px}small{color:#52634f}</style></head><body>
+<main><h1>Заявки специалисту</h1><p>Проверьте факты, уточнения и описание заявки перед обработкой.</p>
+<form id="login" class="toolbar"><label>Ключ специалиста<input type="password" id="token" required autocomplete="off"></label><button>Открыть очередь</button></form>
+<p id="status" role="status"></p><div id="tickets"></div></main>
+<script src="/runtime-config.js"></script><script type="module" src="/specialist.mjs"></script></body></html>

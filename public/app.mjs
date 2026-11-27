@@ -1,3 +1,4 @@
+import {createLiveFlow} from './live.mjs';
 import {api} from './transport.mjs';
 import {addresses,findAddress,plans,routers,recommend,ceiling} from './domain.mjs';
 const get=id=>document.getElementById(id);
@@ -9,6 +10,7 @@ try{states=JSON.parse(localStorage.getItem('luch-v1'));}catch{}
 states??={home:fresh('home'),business:fresh('business')};
 const textOnly=new URLSearchParams(location.search).get('compare')==='text';
 let mode='home',busy=false;
+let liveFlow=null;
 const current=()=>states[mode];
 const save=()=>localStorage.setItem('luch-v1',JSON.stringify(states));
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -122,6 +124,7 @@ async function draft(data){
  say(data.kind==='coverage'?'Запрос на проверку сохранён.':'Черновик заявки сохранён.');
 }
 async function submit(text){
+ if(liveFlow)return liveFlow.submit(text);
  const s=current();say(text,'user');
  if(s.step==='address')return address(text);
  if(s.step==='needs'){
@@ -248,16 +251,18 @@ function render(){
  for(const b of document.querySelectorAll('[data-mode]')){b.setAttribute('aria-pressed',String(b.dataset.mode===mode));b.disabled=busy;}
  renderMessages();
  p.replaceChildren();p.className='panel';p.dataset.step=s.step;
- if(s.step==='done')p.append(node('h3','Сохранено'),node('p','Номер '+s.draft.id),node('p',s.draft.record.address),
+ if(!liveFlow&&s.step==='done')p.append(node('h3','Сохранено'),node('p','Номер '+s.draft.id),node('p',s.draft.record.address),
    node('p',[s.draft.record.plan?.name,s.draft.record.router?.name,s.draft.record.name].filter(Boolean).join(' · ')),button('Начать заново',reset));
+ else if(liveFlow&&s.live)liveFlow.renderPanel(p);
  else if(mode==='home')renderHome(p,s);else renderBusiness(p,s);
- if(s.step==='done'){
+ if((!liveFlow&&s.step==='done')||s.live?.ticket){
    const confirmation=node('span','✓');
    confirmation.className='confirmation-icon';
    confirmation.setAttribute('aria-hidden','true');
    p.prepend(confirmation);
  }
  const form=get('chat-form');form.hidden=!(mode==='home'?['address','needs','router'].includes(s.step):s.step==='inn');
+ if(liveFlow)form.hidden=Boolean(s.live?.ticket);
  for(const el of [...form.elements,...p.querySelectorAll('button,input,select')])el.disabled=busy;
  showActivity(busy);
  p.inert=busy;
@@ -271,6 +276,19 @@ function render(){
    panelSignature=signature;
  }
 }
-for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{mode=b.dataset.mode;get('message').value='';render();scrollChat(true);};
+for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{
+ mode=b.dataset.mode;get('message').value='';
+ if(liveFlow)return action(()=>liveFlow.ensure(mode),'Восстанавливаю диалог');
+ render();scrollChat(true);
+};
 get('chat-form').onsubmit=event=>{event.preventDefault();const input=get('message'),text=input.value.trim();if(!text)return;input.value='';action(()=>submit(text));};
 render();
+
+async function initializeLive(){
+ liveFlow=await createLiveFlow({get,current,save,say,node,button,row,card,input,check,action,render,scrollChat});
+ const notice=node('small',liveFlow?(liveFlow.config.llmConfigured?'Yandex AI Studio настроен':'Сервер подключён · DeepSeek ожидает настройки'):'Учебный режим · сервер DeepSeek ещё не подключён');
+ notice.className='connection-status';
+ document.querySelector('.mode-tabs').after(notice);
+ if(liveFlow)await action(()=>liveFlow.ensure(mode),'Открываю диалог');
+}
+initializeLive().catch(error=>{say(error.message,'error');render();});
