@@ -3,8 +3,8 @@ import {randomUUID} from 'node:crypto';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {addresses,plans,routers,validInn,demoCompanies} from './public/domain.mjs';
 
-const files={'/':'index.html','/style.css':'style.css','/app.mjs':'app.mjs','/domain.mjs':'domain.mjs','/transport.mjs':'transport.mjs'};
-const types={html:'text/html',css:'text/css',mjs:'text/javascript'};
+const files={'/':'index.html','/chat.html':'chat.html','/page-shell.js':'page-shell.js','/style.css':'style.css','/app.mjs':'app.mjs','/domain.mjs':'domain.mjs','/transport.mjs':'transport.mjs'};
+const types={html:'text/html',css:'text/css',mjs:'text/javascript',js:'text/javascript',css:'text/css',svg:'image/svg+xml',webp:'image/webp',jpg:'image/jpeg',png:'image/png',ttf:'font/ttf'};
 
 function json(res,status,data) {
   res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
@@ -47,6 +47,15 @@ async function model(content,instruction) {
 createServer(async(req,res)=>{
   const path=new URL(req.url,'http://localhost').pathname;
   try{
+    if(req.method==='GET' && path.startsWith('/skynet-assets/')){
+      const resource=decodeURIComponent(path);
+      if(resource.split('/').some(segment=>segment==='..'||segment.includes('\\'))) return json(res,404,{error:'Файл не найден'});
+      try{
+        const content=await readFile(new URL('./public'+resource,import.meta.url));
+        res.writeHead(200,{'Content-Type':types[resource.split('.').at(-1)]??'application/octet-stream'});
+        return res.end(content);
+      }catch{return json(res,404,{error:'Файл не найден'});}
+    }
     if(req.method==='GET' && Object.hasOwn(files,path)){
       const filename=files[path];
       const content=await readFile(new URL('./public/'+filename,import.meta.url));
