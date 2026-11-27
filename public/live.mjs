@@ -134,7 +134,7 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
       file.onchange=()=>{
         const upload=file.files[0];if(!upload)return;
         return action(async()=>{
-          if(upload.size>5_000_000||!['image/png','image/jpeg'].includes(upload.type))throw new Error('Выберите PNG/JPEG до 5 МБ.');
+          if(upload.size>2_500_000||!['image/png','image/jpeg'].includes(upload.type))throw new Error('Выберите PNG/JPEG до 2,5 МБ.');
           const image=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(upload);});
           const result=await request('vision',{...credentials(),image});
           current().planSuggestion=result;save();say('Проверьте распознанные площадь и зоны в карточке.');

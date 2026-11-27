@@ -1,14 +1,18 @@
 import {createServer} from 'node:http';
 import {randomUUID,timingSafeEqual} from 'node:crypto';
 import {createYandexAI} from './lib/llm.mjs';
-import {createStore} from './lib/store.mjs';
+import {createRuntimeStore,storageConfigured} from './lib/runtime-store.mjs';
+import {pathToFileURL} from 'node:url';
 import {createService} from './lib/service.mjs';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {addresses,plans,routers,validInn,demoCompanies} from './public/domain.mjs';
 
 const llm=createYandexAI();
-const store=createStore(process.env.DATABASE_PATH);
-const service=createService({store,llm});
+let servicePromise;
+async function getService(){
+  if(!servicePromise)servicePromise=createRuntimeStore().then(store=>createService({store,llm})).catch(error=>{servicePromise=undefined;throw error;});
+  return servicePromise;
+}
 const files={'/':'index.html','/chat.html':'chat.html','/page-shell.js':'page-shell.js','/live.mjs':'live.mjs','/runtime-config.js':'runtime-config.js','/specialist.html':'specialist.html','/specialist.mjs':'specialist.mjs','/style.css':'style.css','/app.mjs':'app.mjs','/domain.mjs':'domain.mjs','/transport.mjs':'transport.mjs'};
 const types={html:'text/html',css:'text/css',mjs:'text/javascript',js:'text/javascript',css:'text/css',svg:'image/svg+xml',webp:'image/webp',jpg:'image/jpeg',png:'image/png',ttf:'font/ttf'};
 
@@ -17,11 +21,16 @@ function json(res,status,data) {
   res.end(JSON.stringify(data));
 }
 async function body(req) {
+  if(req.body!==undefined){
+    const raw=typeof req.body==='string'?req.body:JSON.stringify(req.body);
+    if(Buffer.byteLength(raw)>4_000_000)throw Object.assign(new Error('Файл слишком большой'),{status:413});
+    try{return typeof req.body==='string'?JSON.parse(raw):req.body;}catch{throw Object.assign(new Error('Некорректные данные'),{status:400});}
+  }
   const chunks=[];
   let size=0;
   for await(const chunk of req) {
     size+=chunk.length;
-    if(size>8_000_000) throw Object.assign(new Error('Файл слишком большой'),{status:413});
+    if(size>4_000_000) throw Object.assign(new Error('Файл слишком большой'),{status:413});
     chunks.push(chunk);
   }
   try {return JSON.parse(Buffer.concat(chunks).toString());}
@@ -55,12 +64,14 @@ function rateAllowed(key){
   if(!entry||now-entry.at>60000){rateLimits.set(key,{at:now,count:1});return true;}
   entry.count++;return entry.count<=60;
 }
-createServer(async(req,res)=>{
-  const path=new URL(req.url,'http://localhost').pathname;
+export async function handler(req,res){
+  const requestUrl=new URL(req.url,'http://localhost');
+  const route=requestUrl.searchParams.get('route');
+  const path=process.env.VERCEL&&route?'/api/'+route:requestUrl.pathname;
   try{
     if(path.startsWith('/api/')){
       const origin=req.headers.origin;
-      const ownOrigin=(req.socket.encrypted?'https://':'http://')+req.headers.host;
+      const ownOrigin=(process.env.VERCEL||req.socket.encrypted?'https://':'http://')+req.headers.host;
       const allowed=(process.env.CORS_ORIGINS||'').split(',').map(item=>item.trim()).filter(Boolean);
       if(origin&&origin!==ownOrigin&&!allowed.includes(origin))return json(res,403,{error:'Источник запроса не разрешён'});
       if(origin&&allowed.includes(origin)){
@@ -72,18 +83,21 @@ createServer(async(req,res)=>{
       if(req.method==='OPTIONS'){res.writeHead(204);return res.end();}
       if(!rateAllowed(req.socket.remoteAddress))return json(res,429,{error:'Слишком много запросов. Повторите через минуту.'});
       if(rateLimits.size>5000)for(const [key,entry] of rateLimits)if(Date.now()-entry.at>60000)rateLimits.delete(key);
-      if(path==='/api/config'&&req.method==='GET')return json(res,200,service.config());
+      if(path==='/api/config'&&req.method==='GET')return json(res,200,{backend:storageConfigured(),llmConfigured:llm.configured,visionConfigured:llm.visionConfigured,companyLookup:Boolean(process.env.DADATA_TOKEN),educationalData:true,storageConfigured:storageConfigured()});
       if(path.startsWith('/api/operator')){
         if(!operatorAuthorized(req))return json(res,401,{error:'Требуется ключ специалиста'});
-        if(req.method==='GET'&&path==='/api/operator/tickets')return json(res,200,service.tickets());
+        const service=await getService();
+        if(req.method==='GET'&&path==='/api/operator/tickets')return json(res,200,await service.tickets());
         if(req.method==='POST'&&path==='/api/operator/update')return json(res,200,await service.operator(await body(req)));
       }
       const routes={'/api/session':'create','/api/session/read':'read','/api/session/update':'update','/api/chat':'message','/api/ticket':'ticket','/api/vision':'plan'};
       if(req.method==='POST'&&routes[path]){
+        const service=await getService();
         const data=await body(req);
         if(!data||typeof data!=='object'||Array.isArray(data))return json(res,422,{error:'Некорректный запрос'});
         return json(res,200,await service[routes[path]](path==='/api/session'?data.mode:data));
       }
+      if(process.env.VERCEL)return json(res,404,{error:'Маршрут не найден'});
     }
     if(req.method==='GET' && path.startsWith('/skynet-assets/')){
       const resource=decodeURIComponent(path);
@@ -122,6 +136,7 @@ createServer(async(req,res)=>{
         area:Number.isFinite(result.area)&&result.area>0&&result.area<100000?result.area:null});
     }
     if(req.method==='POST' && path==='/api/draft'){
+      if(process.env.VERCEL)return json(res,410,{error:'Используйте серверный диалог и подтверждение заявки.'});
       const data=await body(req);
       const address=typeof data.address==='string'?data.address.trim().slice(0,240):'';
       if(!address || !['home','business','coverage'].includes(data.kind)) return json(res,422,{error:'Укажите адрес'});
@@ -143,6 +158,10 @@ createServer(async(req,res)=>{
     }
     return json(res,404,{error:'Страница не найдена'});
   }catch(error){
+    if(!error.status||error.status>=500)console.error('API request failed',{path,status:error.status??503,errorType:error.name});
     return json(res,error.status??503,{error:error.status?error.message:'Сервис временно недоступен'});
   }
-}).listen(Number(process.env.PORT??3000),process.env.HOST??'127.0.0.1');
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+  createServer(handler).listen(Number(process.env.PORT??3000),process.env.HOST??'127.0.0.1');
+}
