@@ -38,7 +38,7 @@ function signOut(message='',error=false){
   session=undefined;
  }
  login.hidden=false;controls.hidden=true;tickets.replaceChildren();
- document.title='Заявки оператору · Луч';
+ document.title='Заявки оператору · Арни';
  announce(message,error);
  tokenInput.focus();
 }
@@ -118,7 +118,7 @@ function renderTickets(active,list,externalDelivery){
  const incoming=list.filter(ticket=>ticket.status==='new').length;
  const count='Новые заявки: '+incoming+' · Всего в списке: '+list.length;
  if(get('counts').textContent!==count)get('counts').textContent=count;
- document.title=(incoming?'('+incoming+') ':'')+'Заявки оператору · Луч';
+ document.title=(incoming?'('+incoming+') ':'')+'Заявки оператору · Арни';
 }
 
 async function loadTickets(active){

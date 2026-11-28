@@ -7,6 +7,10 @@ import {applicationFollowup,answerFromCard,demoHome,hasHouseNumber,plans,routers
 const get=id=>document.getElementById(id);
 const node=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;};
 const start={home:homeGreeting,business:businessGreeting};
+const introSteps={
+ home:[['Адрес подключения',['address','addressConfirmed']],['Задачи и устройства',['needs','people','calls','video','games']],['Роутер и оборудование',[]]],
+ business:[['Реквизиты компании',['inn','companyConfirmed']],['Адрес подключения',['address','addressConfirmed']],['Площадка и нагрузка',[]]]
+};
 const homeNeedsPrompt='Сколько вас дома? Бывают параллельные видеозвонки, 4K или загрузки больших игр?';
 const fresh=mode=>({step:mode==='home'?'address':'inn',messages:[['bot',start[mode]]]});
 let states;
@@ -35,14 +39,13 @@ async function api(path,data){
  return result;
 }
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
-const compactChat=matchMedia('(max-width:1023px)');
 const inputSteps=new Set(['address','addressConfirmed','inn','people','first','second','routerModel']);
 let pendingReplies=[];
 let replyInApplication=false,activity;
 let panelSignature='';
 const applicationDiscussion=node('section');
 applicationDiscussion.className='application-discussion';
-applicationDiscussion.setAttribute('aria-label','Другие вопросы к Лучу');
+applicationDiscussion.setAttribute('aria-label','Другие вопросы к Арни');
 const applicationHistory=node('div');
 applicationHistory.className='history';applicationHistory.setAttribute('aria-live','polite');
 applicationDiscussion.append(node('p',applicationFollowup),applicationHistory);
@@ -59,7 +62,7 @@ function applicationScroll(){
 function scrollChat(force=false){
  if(currentApplication())return;
  const container=document.querySelector('.chat-scroll');
- const scroller=compactChat.matches&&container.classList.contains('with-docked-input')
+ const scroller=container.classList.contains('with-docked-input')
    ?container.querySelector('.chat-log'):container;
  if(force||scroller.scrollHeight-scroller.scrollTop-scroller.clientHeight<150){
    requestAnimationFrame(()=>{
@@ -114,7 +117,7 @@ function showActivity(active,label='Готовлю ответ'){
  activity.querySelector('.thinking-label').textContent=label;
  activity.hidden=!active;
  chat.setAttribute('aria-busy',String(active));
- document.getElementById('blob')?.classList.toggle('thinking',active);
+ get('mascot').classList.toggle('thinking',active);
  const send=get('chat-form').querySelector('button');
  send.classList.toggle('sending',active);
 }
@@ -158,7 +161,7 @@ async function action(run,description,inApplication=false){
    pendingReplies=[];
    save();
    const replies=renderMessages(animateFrom,inApplication);
-   if(replies.length)showActivity(true,'Луч печатает');
+   if(replies.length)showActivity(true,'Арни печатает');
    for(const [bubble,text] of replies){
     if(generation!==actionGeneration)return;
     const animation=revealMessage(bubble,text,{signal,reducedMotion,onProgress:()=>{if(!inApplication)scrollChat();}});
@@ -340,13 +343,23 @@ function renderBusiness(p,s){
      button('Сохранить бриф',()=>action(()=>draft({kind:'business',name:s.name,inn:s.inn,address:s.address,area:s.area,zones:s.zones,profile:s.profile,needs:businessAdvice(s)+' '+businessLoad[s.profile].first+': '+s.first+'. '+businessLoad[s.profile].second+': '+s.second+'.'})),'primary'));
  }
 }
-function updateIntro(){
- const compact=matchMedia('(max-width:767px)').matches;
- get('intro').textContent=mode==='home'?(compact?'Подберу тариф и проверю ваш роутер.':'Подберём домашний интернет и проверим, какую скорость пропустит ваш роутер.'):(compact?'Подготовлю заявку на интернет для бизнеса.':'Соберём требования к интернету для бизнеса и подготовим заявку.');
+function updateIntro(s){
+ get('intro').textContent=mode==='home'?'Подберу тариф для дома и проверю ваш роутер.':'Помогу подобрать интернет для вашей компании.';
+ const steps=introSteps[mode];
+ const step=s.live?.view.next??s.step;
+ const index=steps.findIndex(([,keys])=>keys.includes(step));
+ const active=index===-1?steps.length-1:index;
+ const list=get('intro-steps');
+ steps.forEach(([label],i)=>{
+   const item=list.children[i];
+   item.textContent=label;
+   if(i===active)item.setAttribute('aria-current','step');
+   else item.removeAttribute('aria-current');
+ });
 }
 function render(previousApplication=applicationScroll()){
  const s=current(),p=get('panel');
- updateIntro();
+ updateIntro(s);
  for(const b of document.querySelectorAll('[data-mode]')){b.setAttribute('aria-pressed',String(b.dataset.mode===mode));b.disabled=busy;}
  renderMessages();
  p.replaceChildren();p.className='panel';p.dataset.step=s.step;

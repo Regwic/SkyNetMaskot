@@ -1,8 +1,11 @@
+#luch-frame{display:block;width:100%;height:clamp(460px,40vw,540px);border:0;background:#fff}
+@media (768px <= width <= 807px){#luch-frame{height:max(530px,calc(100svh - 104px))}}
+
 /* Keep the original desktop page; adapt only the mobile shell around the chat. */
 @media(max-width:767px){
  html{scroll-padding-bottom:16px}
  body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
- #luch-frame{height:max(480px,calc(100svh - 104px))!important;width:var(--luch-page-width,100vw)!important;max-width:none;margin-left:calc((100% - var(--luch-page-width,100vw))/2)}
+ #luch-frame{height:max(530px,calc(100svh - 104px));width:var(--luch-page-width,100vw);max-width:none;margin-left:calc((100% - var(--luch-page-width,100vw))/2)}
  .luch-cookie{position:static!important;font-size:14px!important;line-height:1.45;padding:16px!important}
  .luch-cookie button{min-height:44px;min-width:44px;font-size:16px}
 }
