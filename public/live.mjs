@@ -1,6 +1,23 @@
 import {plans,routers,ceiling,findAddress,suggestAddresses,hasHouseNumber,homeGreeting} from './domain.mjs';
 import {lookupRouter,assessRouter} from './router-check.mjs';
 import {appendRouterPhoto} from './router-photo.mjs';
+
+export function applicationCard(parent,node,{key,title,category,address,status}){
+  const article=node('article'),header=node('header');
+  article.className='application';article.dataset.application=key;
+  header.className='application-head';
+  const context=node('div'),label=node('span',category);
+  context.className='application-context';context.append(label);
+  if(status){
+    const badge=node('span',status);badge.className='application-status';context.append(badge);
+  }
+  const heading=node('h2',title);heading.id='application-title';
+  article.setAttribute('aria-labelledby',heading.id);
+  header.append(context,heading,node('p',address));
+  article.append(header);parent.append(article);
+  return article;
+}
+
 export async function createLiveFlow({get,current,save,say,node,button,row,card,input,check,action,render,scrollChat}){
   const base=(window.LUCH_API_BASE||'').replace(/\/$/,'');
   let generation=0;
@@ -202,53 +219,86 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
     };
     controls.append(button('Продолжить',()=>accept(field.value),'primary'));
   }
+  function applicationSection(parent,title){
+    const section=node('section');section.className='application-section';
+    if(title)section.append(node('h3',title));
+    parent.append(section);return section;
+  }
   function review(p,state){
     const f=state.fields,v=state.view;
-    p.append(node('h3','Проверьте заявку'),node('p',f.address),node('p',state.mode==='business'?f.name:'Домашний интернет'));
+    const application=applicationCard(p,node,{key:state.mode+'-review',title:'Проверьте заявку',
+      category:state.mode==='business'?'Интернет для бизнеса':'Домашний интернет',address:f.address});
     if(state.mode==='home'&&v.offers.length){
-      const choices=row(p,'choices');
-      for(const offer of v.offers)choices.append(button(offer.name+' · '+offer.speed+' Мбит/с',()=>action(()=>update({plan:offer.id})) ,offer.id===f.plan?'primary':''));
       const plan=v.selectedPlan;
-      p.append(node('p',plan.price+' ₽/мес.'+(plan.months?' первые '+plan.months+' мес., затем '+plan.after+' ₽/мес.':'')),node('small','Тарифы и доступность показаны в режиме демонстрации.'));
+      const tariff=applicationSection(application,'Тариф');
+      const overview=row(tariff,'application-plan');
+      const speed=row(overview,'application-metric'),price=row(overview,'application-metric');
+      speed.append(node('span',plan.name),node('strong',plan.speed+' Мбит/с'));
+      price.append(node('span',plan.months?'Первые '+plan.months+' мес.':'В месяц'),node('strong',plan.price+' ₽'));
+      if(plan.months)tariff.append(node('p','Затем '+plan.after+' ₽ в месяц'));
+      const choices=row(tariff,'choices application-tariffs');
+      choices.setAttribute('role','group');choices.setAttribute('aria-label','Доступные тарифы');
+      for(const offer of v.offers){
+        const choose=button(offer.name+' · '+offer.speed+' Мбит/с',()=>action(()=>update({plan:offer.id})));
+        choose.setAttribute('aria-pressed',String(offer.id===f.plan));choices.append(choose);
+      }
+      tariff.append(node('small','Тарифы и доступность показаны в режиме демонстрации.'));
       const assessment=v.routerCheck??assessRouter(plan,lookupRouter(f.routerModel,f.router),[]);
-      const cards=row(p,'cards');
+      const equipment=applicationSection(application,'Роутер');
+      const cards=row(equipment,'cards application-equipment');
       for(const replace of [false,true]){
         if(replace&&assessment.recommendation!=='replace'&&!f.replace)continue;
         const router=replace?routers.new:assessment.own;
         const limit=ceiling(plan,router);
+        const selected=Boolean(f.replace)===replace;
+        const choose=button(selected?'Выбрано':'Выбрать',()=>action(()=>update({replace})));
+        choose.className='application-option';choose.setAttribute('aria-pressed',String(selected));
         const choice=card(replace?'Заменить роутер':'Оставить свой',node('p',router.name),
-          node('p',replace?'Порты поддерживают скорость тарифа.':assessment.message),
-          node('p',replace?'+ '+router.price+' ₽ за оборудование':'Без доплаты за оборудование'),
-          button(Boolean(f.replace)===replace?'Выбрано':'Выбрать',()=>action(()=>update({replace})),Boolean(f.replace)===replace?'primary':''));
+          node('p',limit===null?assessment.message:'До '+limit+' Мбит/с по кабелю'),
+          node('p',replace?'+ '+router.price+' ₽ за оборудование':'Без доплаты за оборудование'));
+        if(limit!==null){const meter=node('meter');meter.max=plan.speed;meter.value=limit;meter.setAttribute('aria-label','Предел по кабелю');choice.append(meter);}
+        choice.append(choose);
         if(router.source){
           const source=node('a',router.sourceLabel);source.href=router.source;source.target='_blank';source.rel='noopener noreferrer';choice.append(source);
         }
         if(!replace)choice.append(button('Уточнить модель',()=>{
           current().editingRouter=true;render();scrollChat(true);
         }));
-        if(limit!==null){const meter=node('meter');meter.max=plan.speed;meter.value=limit;meter.setAttribute('aria-label','Предел по кабелю');choice.append(meter);}
         cards.append(choice);
       }
-      p.append(node('small','Скорость Wi-Fi зависит от устройства, расстояния и помех.'));
+      equipment.append(node('small','Скорость Wi-Fi зависит от устройства, расстояния и помех.'));
     }
     if(state.mode==='business'){
-      p.append(node('p',f.area+' м² · '+f.zones),node('p',f.profile==='restaurant'?'Гостей: '+f.first+' · касс и терминалов: '+f.second:'Рабочих мест: '+f.first+' · параллельных отправок: '+f.second));
-      p.append(node('p',f.profile==='restaurant'?'Специалист проверит разделение гостевого Wi-Fi и рабочих систем.':'Специалист уточнит исходящую скорость и подключение рабочих станций.'));
+      const workplace=applicationSection(application,f.name);
+      workplace.append(node('p',f.area+' м² · '+f.zones),node('p',f.profile==='restaurant'?'Гостей: '+f.first+' · касс и терминалов: '+f.second:'Рабочих мест: '+f.first+' · параллельных отправок: '+f.second));
+      workplace.append(node('p',f.profile==='restaurant'?'Специалист проверит разделение гостевого Wi-Fi и рабочих систем.':'Специалист уточнит исходящую скорость и подключение рабочих станций.'));
+      if(v.technicalCheckRequired)workplace.append(node('small','Специалист проверит техническую возможность и стоимость по адресу.'));
     }
-    if(v.technicalCheckRequired)p.append(node('p','Специалист проверит техническую возможность и стоимость по адресу.'));
-    const contacts=row(p,'fields');
-    const name=fieldControl(contacts,'contactName','Как к вам обращаться',current().contactName);
-    const contact=fieldControl(contacts,'contact','Телефон или email',current().contact);
+    const contacts=applicationSection(application,'Контакты');
+    const fields=row(contacts,'fields application-contact-fields');
+    const name=fieldControl(fields,'contactName','Как к вам обращаться',current().contactName);
+    const contact=fieldControl(fields,'contact','Телефон или email',current().contact);
+    name.autocomplete='name';
     name.oninput=()=>{current().contactName=name.value;save();};
     contact.oninput=()=>{current().contact=contact.value;save();};
     const [consentWrap,consent]=check('Подтверждаю данные и передачу заявки специалисту',false);contacts.append(consentWrap);
+    if(current().ticketError){
+      const error=node('p',current().ticketError);error.className='application-error';error.setAttribute('role','alert');contacts.append(error);
+    }
     contacts.append(button('Передать специалисту',()=>{
       const agreed=consent.checked;
       return action(async()=>{
-        if(!agreed)throw new Error('Подтвердите данные и передачу заявки.');
-        const s=current();s.ticketRequestId??=crypto.randomUUID();save();
-        const result=await request('ticket',{...credentials(),requestId:s.ticketRequestId,consent:true,contact:{contactName:s.contactName,contact:s.contact}});
-        s.live.ticket=result.ticket;save();say('Заявка сохранена в очереди специалиста. Номер '+result.ticket.id);
+        const s=current();
+        delete s.ticketError;
+        try{
+          if(!agreed)throw new Error('Подтвердите данные и передачу заявки.');
+          s.ticketRequestId??=crypto.randomUUID();save();
+          const result=await request('ticket',{...credentials(),requestId:s.ticketRequestId,consent:true,contact:{contactName:s.contactName,contact:s.contact}});
+          s.live.ticket=result.ticket;save();say('Заявка сохранена.');
+        }catch(error){
+          if(error.name==='AbortError')throw error;
+          s.ticketError=error.message;
+        }
       },'Составляю заявку специалисту');
     },'primary'));
   }
@@ -280,9 +330,24 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
     p.dataset.step=state.ticket?'done':v.next;
     if(state.ticket){
       const ticket=state.ticket;
-      p.append(node('h3','Заявка сохранена'),node('p','Номер '+ticket.id),node('p',ticket.brief.address),
-        node('p',ticket.summary),node('small',ticket.delivery.status==='delivered'?'Передана во внешнюю систему специалиста.':'В очереди специалиста. Статус внешней передачи доступен в кабинете.'));
-      p.append(button('Новый подбор',()=>action(async()=>{delete current().live;await ensure(state.mode);render();})));
+      const delivered=ticket.delivery?.status==='delivered';
+      const application=applicationCard(p,node,{key:state.mode+'-done',title:'Заявка сохранена',
+        category:ticket.brief.subject,address:ticket.brief.address,status:delivered?'Передана специалисту':'В очереди'});
+      const receipt=applicationSection(application);
+      const reference=row(receipt,'application-reference');
+      reference.append(node('span','Номер заявки'),node('strong',ticket.id));
+      if(ticket.brief.plan){
+        const plan=ticket.brief.plan;
+        receipt.append(node('p',plan.name+' · '+plan.speed+' Мбит/с'));
+      }
+      const name=ticket.brief.company?.name??ticket.brief.equipment?.name;
+      if(name)receipt.append(node('p',name));
+      if(ticket.summary){
+        const details=applicationSection(application,'Детали заявки');
+        const summary=node('p',ticket.summary);summary.className='application-summary';details.append(summary);
+      }
+      const footer=applicationSection(application);
+      footer.append(button('Новый подбор',()=>action(async()=>{delete current().live;await ensure(state.mode);render();})));
       return;
     }
     if(v.ready){

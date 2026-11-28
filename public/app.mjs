@@ -1,4 +1,4 @@
-import {createLiveFlow} from './live.mjs';
+import {applicationCard,createLiveFlow} from './live.mjs';
 import {api as transportApi} from './transport.mjs';
 import {revealMessage} from './message-motion.mjs';
 import {appendRouterPhoto} from './router-photo.mjs';
@@ -40,12 +40,25 @@ const inputSteps=new Set(['address','addressConfirmed','name','people','first','
 let pendingReplies=[];
 let renderedMode;
 let panelSignature='';
+const currentApplication=()=>get('panel').querySelector('[data-application]');
+function applicationTop(scroller,application){
+ return scroller.scrollTop+application.getBoundingClientRect().top-scroller.getBoundingClientRect().top-4;
+}
+function applicationScroll(){
+ const application=currentApplication();
+ if(!application)return null;
+ const scroller=get('panel').parentElement;
+ return {key:application.dataset.application,offset:scroller.scrollTop-applicationTop(scroller,application)};
+}
 function scrollChat(force=false){
+ if(currentApplication())return;
  const container=document.querySelector('.chat-scroll');
  const scroller=compactChat.matches&&container.classList.contains('with-docked-input')
    ?container.querySelector('.chat-log'):container;
  if(force||scroller.scrollHeight-scroller.scrollTop-scroller.clientHeight<150){
-   requestAnimationFrame(()=>scroller.scrollTo({top:scroller.scrollHeight,behavior:reducedMotion.matches?'instant':'smooth'}));
+   requestAnimationFrame(()=>{
+    if(!currentApplication())scroller.scrollTo({top:scroller.scrollHeight,behavior:reducedMotion.matches?'instant':'smooth'});
+   });
  }
 }
 function renderMessages(animateFrom=Infinity){
@@ -106,6 +119,7 @@ function check(label,value){const [wrap,field]=input(label,'','checkbox');wrap.c
 
 async function action(run,description){
  if(busy)return;
+ const previousApplication=applicationScroll();
  const generation=++actionGeneration;
  actionController=new AbortController();
  const signal=actionController.signal;
@@ -136,7 +150,7 @@ async function action(run,description){
    if(generation!==actionGeneration)return;
    busy=false;actionController=undefined;
    save();
-   render();
+   render(previousApplication);
    scrollChat(true);
   }
  }
@@ -213,7 +227,8 @@ function renderHome(p,s){
    }});
  }
  if(s.step==='compare'||s.step==='home-form'){
-   p.append(node('h3',s.step==='compare'?(textOnly?'Что подойдёт для дома':'Ваш вечер'):'Заявка на подключение'),node('p',s.address));
+   const application=applicationCard(p,node,{key:s.step,title:s.step==='compare'?'Что подойдёт для дома':'Заявка на подключение',category:'Домашний интернет',address:s.address});
+   p=row(application,'application-section');
    const plan=plans[s.plan];
    const available=row(p,'choices');
    for(const id of s.offers){
@@ -293,7 +308,9 @@ function renderBusiness(p,s){
    }),'primary'));
  }
  if(s.step==='business-review'){
-   p.append(node('h3','Бриф на подключение'),node('p',s.name+' · '+s.address),node('p',[s.area&&s.area+' м²',s.zones].filter(Boolean).join(' · ')));
+   const application=applicationCard(p,node,{key:s.step,title:'Бриф на подключение',category:s.name,address:s.address});
+   p=row(application,'application-section');
+   p.append(node('p',[s.area&&s.area+' м²',s.zones].filter(Boolean).join(' · ')));
    const [w,f]=check('Час пик',s.peak);f.onchange=()=>{s.peak=f.checked;save();render();};p.append(w,node('p',businessAdvice(s)),node('small','Доступность и стоимость уточнит SkyNet.'));
    p.append(row(p,'choices'));p.lastChild.append(button('Изменить данные',()=>{s.step='business-fields';save();render();}),
      button('Сохранить бриф',()=>action(()=>draft({kind:'business',name:s.name,inn:s.inn,address:s.address,area:s.area,zones:s.zones,profile:s.profile,needs:businessAdvice(s)+' '+questions[s.profile][0]+': '+s.first+'. '+questions[s.profile][1]+': '+s.second+'.'})),'primary'));
@@ -303,22 +320,20 @@ function updateIntro(){
  const compact=matchMedia('(max-width:767px)').matches;
  get('intro').textContent=mode==='home'?(compact?'Подберу тариф и проверю ваш роутер.':'Подберём домашний интернет и проверим, какую скорость пропустит ваш роутер.'):(compact?'Подготовлю заявку на интернет для бизнеса.':'Соберём требования к интернету для бизнеса и подготовим заявку.');
 }
-function render(){
+function render(previousApplication=applicationScroll()){
  const s=current(),p=get('panel');
  updateIntro();
  for(const b of document.querySelectorAll('[data-mode]')){b.setAttribute('aria-pressed',String(b.dataset.mode===mode));b.disabled=busy;}
  renderMessages();
  p.replaceChildren();p.className='panel';p.dataset.step=s.step;
- if(!liveFlow&&s.step==='done')p.append(node('h3','Сохранено'),node('p','Номер '+s.draft.id),node('p',s.draft.record.address),
-   node('p',[s.draft.record.plan?.name,s.draft.record.router?.name,s.draft.record.name].filter(Boolean).join(' · ')),button('Начать заново',reset));
+ if(!liveFlow&&s.step==='done'){
+   const draft=s.draft;
+   const application=applicationCard(p,node,{key:mode+'-draft',title:'Черновик сохранён',category:mode==='home'?'Домашний интернет':'Интернет для бизнеса',address:draft.record.address});
+   const details=row(application,'application-section');
+   details.append(node('p','Номер '+draft.id),node('p',[draft.record.plan?.name,draft.record.router?.name,draft.record.name].filter(Boolean).join(' · ')),button('Начать заново',reset));
+ }
  else if(liveFlow&&s.live)liveFlow.renderPanel(p);
  else if(mode==='home')renderHome(p,s);else renderBusiness(p,s);
- if((!liveFlow&&s.step==='done')||s.live?.ticket){
-   const confirmation=node('span','✓');
-   confirmation.className='confirmation-icon';
-   confirmation.setAttribute('aria-hidden','true');
-   p.prepend(confirmation);
- }
  const form=get('chat-form');form.hidden=!(mode==='home'?['address','needs','router'].includes(s.step):s.step==='inn');
  if(liveFlow)form.hidden=Boolean(s.live?.ticket)||['address','addressConfirmed'].includes(s.live?.view.next);
  p.parentElement.classList.toggle('with-docked-input',Boolean(s.live)&&inputSteps.has(p.dataset.step));
@@ -326,10 +341,16 @@ function render(){
  showActivity(busy);
  p.inert=busy;
  p.classList.toggle('panel-busy',busy);
+ const application=currentApplication();
+ if(application){
+   const scroller=p.parentElement;
+   const offset=previousApplication?.key===application.dataset.application?Math.max(0,previousApplication.offset):0;
+   scroller.scrollTo({top:applicationTop(scroller,application)+offset,behavior:'instant'});
+ }
  const signature=mode+'|'+s.step+'|'+p.innerHTML;
  if(!busy&&signature!==panelSignature){
    if(!reducedMotion.matches)p.animate(
-     [{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'translateY(0)'}],
+     application?[{opacity:0},{opacity:1}]:[{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'translateY(0)'}],
      {duration:300,easing:'cubic-bezier(.2,.7,.2,1)'}
    );
    panelSignature=signature;
