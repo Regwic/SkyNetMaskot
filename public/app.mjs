@@ -218,7 +218,7 @@ function needs(data){
 function setRouter(model){
  const s=current();s.routerModel=model;s.router=lookupRouter(model).id;s.replace=false;results();
  say(assessRouter(plans[s.offers[0]],lookupRouter(model),demoHome(s.address).plans).message);
- say('Выберите тариф, и я соберу карточку заявки.');
+ say('Я подобрал для вас подходящие тарифы. Выберите один из них.');
 }
 function reset(){
  actionGeneration++;
