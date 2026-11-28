@@ -1,4 +1,4 @@
-import {formatVisit} from './domain.mjs';
+import {formatVisit,ticketRefreshKey} from './domain.mjs';
 
 const base=(window.LUCH_API_BASE||'').replace(/\/$/,'');
 const get=id=>document.getElementById(id);
@@ -6,7 +6,7 @@ const login=get('login'),tokenInput=get('token'),controls=get('controls'),status
 const operatorMode=new URLSearchParams(location.search).get('operator')==='1';
 const states={new:'Новая',in_progress:'В работе',completed:'Завершена'};
 const queueTitle='Все заявки · Арни';
-const refreshInterval=10_000;
+const refreshInterval=5_000;
 const dateFormat=new Intl.DateTimeFormat('ru',{dateStyle:'short',timeStyle:'short'});
 const dayFormat=new Intl.DateTimeFormat('ru',{dateStyle:'short',timeZone:'UTC'});
 let session;
@@ -153,7 +153,13 @@ function refresh(active=session){
  clearTimeout(active.timer);
  active.pending=loadTickets(active).finally(()=>{
   active.pending=undefined;
-  if(active===session)active.timer=setTimeout(()=>refresh(active),document.hidden?30_000:refreshInterval);
+  if(active!==session)return;
+  if(active.refreshQueued){
+   active.refreshQueued=false;
+   refresh(active);
+  }else{
+   active.timer=setTimeout(()=>refresh(active),document.hidden?15_000:refreshInterval);
+  }
  });
  return active.pending;
 }
@@ -192,6 +198,11 @@ login.onsubmit=event=>{
 get('refresh').onclick=()=>refresh();
 get('logout').onclick=()=>signOut();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
+window.addEventListener('storage',event=>{
+ if(event.key!==ticketRefreshKey||!event.newValue||!session)return;
+ if(session.pending)session.refreshQueued=true;
+ else refresh(session);
+});
 
 if(operatorMode){
  login.hidden=false;

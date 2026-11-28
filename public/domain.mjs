@@ -7,6 +7,7 @@ export const businessLoad = {
 };
 export const businessProfiles = {restaurant:'Ресторан или кафе',studio:'Дизайн-студия',other:'Другая площадка'};
 export const applicationFollowup = 'Могу ещё чем-нибудь помочь?';
+export const ticketRefreshKey = 'luch-ticket-refresh';
 
 export const visitWindows={
   morning:['09:00','12:00'],midday:['12:00','15:00'],afternoon:['15:00','18:00'],evening:['18:00','21:00']

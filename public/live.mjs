@@ -1,4 +1,4 @@
-import {plans,routers,ceiling,findAddress,suggestAddresses,hasHouseNumber,homeGreeting,businessGreeting,businessLoad,parseInn,validInn,visitToday,visitWindows,normalizeVisit,formatVisit} from './domain.mjs';
+import {plans,routers,ceiling,findAddress,suggestAddresses,hasHouseNumber,homeGreeting,businessGreeting,businessLoad,parseInn,validInn,visitToday,visitWindows,normalizeVisit,formatVisit,ticketRefreshKey} from './domain.mjs';
 import {lookupRouter,assessRouter} from './router-check.mjs';
 import {appendRouterPhoto} from './router-photo.mjs';
 
@@ -500,7 +500,9 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
           s.ticketRequestId??=crypto.randomUUID();save();
           const result=await request('ticket',{...credentials(),requestId:s.ticketRequestId,consent:true,
             contact:{contactName:s.contactName,contact:s.contact},visit:preferredVisit});
-          s.live.ticket=result.ticket;save();say('Заявка поступила в очередь оператора.');
+          s.live.ticket=result.ticket;save();
+          try{window.localStorage?.setItem(ticketRefreshKey,crypto.randomUUID());}catch{}
+          say('Заявка поступила в очередь оператора.');
         }catch(error){
           if(error.name==='AbortError')throw error;
           s.ticketError=error.message;
