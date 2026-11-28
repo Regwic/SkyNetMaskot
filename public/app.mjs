@@ -7,6 +7,10 @@ import {applicationFollowup,answerFromCard,demoHome,hasHouseNumber,plans,routers
 const get=id=>document.getElementById(id);
 const node=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;};
 const start={home:homeGreeting,business:businessGreeting};
+const introCopy={
+ home:{lead:'Подберу тариф для дома и проверю ваш роутер.',prompt:'Для начала напишите улицу и номер дома.'},
+ business:{lead:'Помогу подобрать интернет для вашей компании.',prompt:'Введите ИНН компании из 10 цифр. Я найду реквизиты и покажу их для проверки.'}
+};
 const introSteps={
  home:[['Адрес подключения',['address','addressConfirmed']],['Задачи и устройства',['needs','people','calls','video','games']],['Роутер и оборудование',[]]],
  business:[['Реквизиты компании',['inn','companyConfirmed']],['Адрес подключения',['address','addressConfirmed']],['Площадка и нагрузка',[]]]
@@ -76,6 +80,16 @@ function scrollToApplicationMessage(message=applicationHistory.lastElementChild)
  const scroller=get('panel').parentElement;
  scroller.scrollTo({top:applicationTop(scroller,message),behavior:'instant'});
 }
+function welcomeBubble(text){
+ const bubble=node('div');
+ const plain=node('p',text);
+ plain.className='welcome-plain';
+ const welcome=get('chat-welcome-template').content.firstElementChild.cloneNode(true);
+ welcome.querySelector('.lead').textContent=introCopy[mode].lead;
+ welcome.querySelector('.chat-welcome-prompt').textContent=text===start[mode]?introCopy[mode].prompt:text;
+ bubble.append(plain,welcome);
+ return bubble;
+}
 function renderMessages(animateFrom=Infinity,inApplication=false){
  const history=inApplication?applicationHistory:get('history');
  const replies=[];
@@ -85,11 +99,12 @@ function renderMessages(animateFrom=Infinity,inApplication=false){
  messages.forEach(([role,text],index)=>{
    let message=history.children[index];
    if(message?.dataset.role===role&&message.dataset.text===text)return;
-   const bubble=node('p',text);
-   bubble.className='bubble '+role;
+   const welcome=!inApplication&&index===0&&role==='bot';
+   const bubble=welcome?welcomeBubble(text):node('p',text);
+   bubble.className='bubble '+role+(welcome?' welcome-bubble':'');
    bubble.dataset.role=role;
    bubble.dataset.text=text;
-   if(role==='bot'&&index>=animateFrom&&!reducedMotion.matches){bubble.hidden=true;replies.push([bubble,text]);}
+   if(!welcome&&role==='bot'&&index>=animateFrom&&!reducedMotion.matches){bubble.hidden=true;replies.push([bubble,text]);}
    if(message)message.replaceWith(bubble);else history.append(bubble);
  });
  return replies;
@@ -344,7 +359,7 @@ function renderBusiness(p,s){
  }
 }
 function updateIntro(s){
- get('intro').textContent=mode==='home'?'Подберу тариф для дома и проверю ваш роутер.':'Помогу подобрать интернет для вашей компании.';
+ get('intro').textContent=introCopy[mode].lead;
  const steps=introSteps[mode];
  const step=s.live?.view.next??s.step;
  const index=steps.findIndex(([,keys])=>keys.includes(step));

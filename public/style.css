@@ -21,6 +21,8 @@ body{background:#fff;color:#24333a;font-family:system-ui,-apple-system,sans-seri
 .history{display:flex;flex-direction:column;gap:10px}
 .bubble{align-self:flex-start;width:fit-content;max-width:90%;margin:0;padding:12px 16px;border-radius:14px 14px 14px 5px;font-size:1rem;line-height:1.5;background:var(--chat-surface);overflow-wrap:anywhere}
 .bubble.user{align-self:flex-end;border-radius:14px 14px 5px 14px;background:#abe16b;color:#182b12;font-weight:500}
+.welcome-plain,.chat-welcome-prompt{margin:0}
+.chat-welcome{display:none}
 .panel{margin-top:12px}
 .panel h3{font-size:22px}
 .panel p{margin:8px 0}
@@ -109,12 +111,16 @@ button:disabled,input:disabled,select:disabled{opacity:.6;cursor:wait}
  :root{padding:0;font-size:16px;-webkit-text-size-adjust:100%;text-size-adjust:100%}
  html,body{overflow:hidden}
  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
- .wrap{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);padding:0;gap:8px}
- .intro-card{min-height:108px;margin:8px 12px 0;padding:10px 14px;border-radius:12px}
- .hero-art{inset:0;height:100%;object-fit:cover;object-position:center 44%;mask-image:none}
- .intro-card h1{font-size:clamp(1.5rem,6.4vw,2rem);letter-spacing:-.06em}
- .lead{font-size:.8125rem;line-height:1.35;margin-top:6px;max-width:22ch}
- .intro-steps{display:none}
+ .wrap{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);padding:0;gap:0}
+ .intro-card,.welcome-plain{display:none}
+ .bubble.welcome-bubble{width:min(100%,36rem);max-width:100%;padding:0;overflow:hidden}
+ .chat-welcome{display:block;white-space:normal}
+ .chat-welcome-banner{position:relative;isolation:isolate;min-height:124px;padding:12px 14px;background:#e7ede0;color:#24333a}
+ .chat-welcome-banner .hero-art{inset:0;height:100%;object-fit:cover;object-position:center 44%;mask-image:none}
+ .chat-welcome-banner h2{margin:0;font-size:clamp(1.5rem,6.4vw,2rem);font-weight:650;line-height:1;letter-spacing:-.06em}
+ .chat-welcome-banner h2 span{color:#53831c}
+ .chat-welcome-banner .lead{font-size:.8125rem;line-height:1.35;margin-top:6px;max-width:22ch}
+ .chat-welcome-prompt{padding:12px 14px;white-space:pre-wrap}
  .chat{height:100%;min-height:0;max-height:none;padding:16px;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right));border:0;border-radius:0;box-shadow:none}
  .chat-header{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;margin-bottom:15px}
  .chat-header .mode-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--chat-control);border:1px solid #54656a;border-radius:10px;padding:3px}
@@ -142,7 +148,8 @@ button:disabled,input:disabled,select:disabled{opacity:.6;cursor:wait}
  .thinking-status{font-size:.875rem;padding:10px 12px}
 }
 @media(max-width:359px){
- .chat{padding:12px}.intro-card{padding-inline:14px}
+ .chat{padding:12px}
+ .chat-welcome-banner .lead{max-width:18ch}
  .chat-header{grid-template-columns:minmax(0,1fr) 74px}
  .clear-chat{font-size:.75rem;padding:6px}
  .chat .mode-tabs button{font-size:.8125rem}
