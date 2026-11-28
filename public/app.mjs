@@ -22,11 +22,15 @@ async function api(path,data){
  return result;
 }
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+const compactChat=matchMedia('(max-width:1023px)');
+const inputSteps=new Set(['address','addressConfirmed','name','people','first','second','routerModel']);
 let pendingReplies=[];
 let renderedMode;
 let panelSignature='';
 function scrollChat(force=false){
- const scroller=document.querySelector('.chat-scroll');
+ const container=document.querySelector('.chat-scroll');
+ const scroller=compactChat.matches&&container.classList.contains('with-docked-input')
+   ?container.querySelector('.chat-log'):container;
  if(force||scroller.scrollHeight-scroller.scrollTop-scroller.clientHeight<150){
    requestAnimationFrame(()=>scroller.scrollTo({top:scroller.scrollHeight,behavior:reducedMotion.matches?'instant':'smooth'}));
  }
@@ -299,6 +303,7 @@ function render(){
  }
  const form=get('chat-form');form.hidden=!(mode==='home'?['address','needs','router'].includes(s.step):s.step==='inn');
  if(liveFlow)form.hidden=Boolean(s.live?.ticket)||['address','addressConfirmed'].includes(s.live?.view.next);
+ p.parentElement.classList.toggle('with-docked-input',Boolean(s.live)&&inputSteps.has(p.dataset.step));
  for(const el of [...form.elements,...p.querySelectorAll('button,input,select')])el.disabled=busy;
  showActivity(busy);
  p.inert=busy;

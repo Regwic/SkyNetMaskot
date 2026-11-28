@@ -149,3 +149,8 @@ button:disabled,input:disabled,select:disabled{opacity:.6;cursor:wait}
 .panel .address-hint{display:block;min-height:1.5em;margin-top:6px;color:#cbd7dc}
 .address-field:has(.address-error:not([hidden])) .address-hint{display:none}
 @media(max-width:1023px){.chat input:not([type=checkbox]),.chat select,.chat textarea{font-size:max(16px,1rem)}}
+@media(max-width:1023px){
+ .chat-scroll.with-docked-input{display:flex;flex-direction:column;overflow:visible}
+ .with-docked-input .chat-log{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+ .with-docked-input .panel{flex:none;margin-top:12px}
+}
