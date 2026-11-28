@@ -6,8 +6,9 @@ import {pathToFileURL} from 'node:url';
 import {createService} from './lib/service.mjs';
 import {routerOcrAssets} from './scripts/router-ocr-assets.mjs';
 import {searchAddressDirectory} from './lib/address-directory.mjs';
+import {lookupCompany} from './lib/company-registry.mjs';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
-import {demoHome,plans,routers,validInn,demoCompanies} from './public/domain.mjs';
+import {demoHome,plans,routers} from './public/domain.mjs';
 import {lookupRouter} from './public/router-check.mjs';
 
 const llm=createYandexAI();
@@ -38,20 +39,6 @@ async function body(req) {
   }
   try {return JSON.parse(Buffer.concat(chunks).toString());}
   catch {throw Object.assign(new Error('Некорректные данные'),{status:400});}
-}
-async function company(inn) {
-  if(demoCompanies[inn]) return demoCompanies[inn];
-  if(!validInn(inn)) throw Object.assign(new Error('Проверьте десять цифр ИНН'),{status:422});
-  if(!process.env.DADATA_TOKEN) return {manual:true};
-  const result=await fetch('https://suggestions.dadata.ru/suggestions/api/4_1/rs/findById/party',{
-    method:'POST',headers:{Authorization:'Token '+process.env.DADATA_TOKEN,'Content-Type':'application/json'},
-    body:JSON.stringify({query:inn,type:'LEGAL',branch_type:'MAIN',count:1}),signal:AbortSignal.timeout(5000)
-  });
-  if(!result.ok) return {manual:true};
-  const item=(await result.json()).suggestions?.[0]?.data;
-  if(!item) return {manual:true};
-  return {name:item.name?.short_with_opf,registered:item.address?.value,okved:item.okved,
-    profile:item.okved?.startsWith('56.')?'restaurant':item.okved==='74.10'?'studio':'other'};
 }
 async function model(content,instruction,vision=false){return llm.generate(instruction,content,{vision});}
 function operatorAuthorized(req){
@@ -103,7 +90,11 @@ export async function handler(req,res){
       if(req.method==='OPTIONS'){res.writeHead(204);return res.end();}
       if(!rateAllowed(req.socket.remoteAddress))return json(res,429,{error:'Слишком много запросов. Повторите через минуту.'});
       if(rateLimits.size>5000)for(const [key,entry] of rateLimits)if(Date.now()-entry.at>60000)rateLimits.delete(key);
-      if(path==='/api/config'&&req.method==='GET')return json(res,200,{backend:storageConfigured(),llmConfigured:llm.configured,visionConfigured:llm.visionConfigured,companyLookup:Boolean(process.env.DADATA_TOKEN),addressLookup:true,educationalData:true,storageConfigured:storageConfigured()});
+      if(path==='/api/config'&&req.method==='GET')return json(res,200,{backend:storageConfigured(),llmConfigured:llm.configured,visionConfigured:llm.visionConfigured,companyLookup:true,addressLookup:true,educationalData:true,storageConfigured:storageConfigured()});
+      if(path==='/api/company'&&['GET','POST'].includes(req.method)){
+        const inn=req.method==='GET'?requestUrl.searchParams.get('inn'):(await body(req))?.inn;
+        return json(res,200,await lookupCompany(inn));
+      }
       if(path==='/api/address-suggestions'&&['GET','POST'].includes(req.method)){
         const query=req.method==='GET'?requestUrl.searchParams.get('q'):(await body(req))?.query;
         return json(res,200,await addressSuggestions(query));
@@ -144,11 +135,6 @@ export async function handler(req,res){
       const content=await readFile(new URL('./public/'+filename,import.meta.url));
       res.writeHead(200,{'Content-Type':types[filename.split('.').at(-1)]+'; charset=utf-8'});
       return res.end(content);
-    }
-    if(req.method==='POST' && path==='/api/company'){
-      const {inn}=await body(req);
-      const result=await company(inn).catch(error=>{if(error.status) throw error; return {manual:true};});
-      return json(res,200,result);
     }
     if(req.method==='POST' && path==='/api/interpret'){
       const {text}=await body(req);

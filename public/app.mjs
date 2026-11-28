@@ -3,10 +3,10 @@ import {api as transportApi} from './transport.mjs';
 import {revealMessage} from './message-motion.mjs';
 import {appendRouterPhoto} from './router-photo.mjs';
 import {lookupRouter,assessRouter} from './router-check.mjs';
-import {applicationFollowup,answerFromCard,demoHome,hasHouseNumber,plans,routers,recommend,ceiling,homeGreeting} from './domain.mjs';
+import {applicationFollowup,answerFromCard,demoHome,hasHouseNumber,plans,routers,recommend,ceiling,homeGreeting,businessGreeting,businessProfiles,businessLoad,parseInn,validInn} from './domain.mjs';
 const get=id=>document.getElementById(id);
 const node=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;};
-const start={home:homeGreeting,business:'Напишите ИНН компании, и я помогу собрать бриф на подключение.'};
+const start={home:homeGreeting,business:businessGreeting};
 const homeNeedsPrompt='Сколько вас дома? Бывают параллельные видеозвонки, 4K или загрузки больших игр?';
 const fresh=mode=>({step:mode==='home'?'address':'inn',messages:[['bot',start[mode]]]});
 let states;
@@ -36,7 +36,7 @@ async function api(path,data){
 }
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const compactChat=matchMedia('(max-width:1023px)');
-const inputSteps=new Set(['address','addressConfirmed','name','people','first','second','routerModel']);
+const inputSteps=new Set(['address','addressConfirmed','inn','people','first','second','routerModel']);
 let pendingReplies=[];
 let replyInApplication=false,activity;
 let panelSignature='';
@@ -229,8 +229,8 @@ async function submit(text){
  }
  if(s.step==='router')return setRouter(text.slice(0,120));
  if(s.step==='inn'){
-   const inn=text.match(/(?<!\d)\d{10}(?!\d)/)?.[0];
-   if(!inn){say('Введите десятизначный ИНН юрлица.');return;}
+   const inn=parseInn(text);
+   if(!validInn(inn)){say('Введите действительный ИНН юрлица из 10 цифр.');return;}
    const company=await api('company',{inn});
    Object.assign(s,{inn,company,profile:company.profile??'other',step:'business-fields'});
    say(company.manual?'Поиск в реестре сейчас недоступен для этого ИНН. Продолжим по вашим данным.':(company.demo?'Учебная компания. ':'Нашёл компанию. ')+(company.name??'')+' Подтвердите тип площадки и адрес подключения.');
@@ -287,8 +287,6 @@ function renderHome(p,s){
      button('Сохранить черновик',()=>action(()=>draft({kind:'home',address:s.address,plan:s.plan,router:s.replace?'new':s.router,routerModel:s.routerModel,replace:s.replace})),'primary'));
  }
 }
-const profiles={restaurant:'Ресторан или кафе',studio:'Дизайн-студия',other:'Другая площадка'};
-const questions={restaurant:['Гостей в Wi-Fi в час пик','Касс и терминалов'],studio:['Рабочих мест','Одновременных отправок больших файлов'],other:['Рабочих мест','Гостей в Wi-Fi']};
 function businessAdvice(s){
  if(s.profile==='restaurant')return 'Проверить рабочую сеть для '+s.second+' касс и терминалов и отдельный гостевой Wi-Fi'+(s.peak?' на '+s.first+' одновременных гостей':' для обычной нагрузки')+'.';
  if(s.profile==='studio')return 'Подобрать проводное подключение для '+s.first+' рабочих мест. '+(s.peak&&Number(s.second)>0?'Проверить исходящую скорость для '+s.second+' одновременных отправок больших файлов.':'Уточнить количество одновременных созвонов и требования к исходящей скорости.');
@@ -307,11 +305,11 @@ function renderBusiness(p,s){
    const [areaWrap,area]=input('Площадь, м²',s.area,'number');area.min=0;
    const [zonesWrap,zones]=input('Зоны помещения',s.zones);
    const [fileWrap,file]=input('Планировка, PNG или JPEG','','file');file.accept='image/png,image/jpeg';
-   const labels=questions[s.profile];
-   const [aWrap,a]=input(labels[0],s.first??'','number');a.min=0;
-   const [bWrap,b]=input(labels[1],s.second??'','number');b.min=0;
+   const labels=businessLoad[s.profile];
+   const [aWrap,a]=input(labels.first,s.first??'','number');a.min=0;
+   const [bWrap,b]=input(labels.second,s.second??'','number');b.min=0;
    const profileLabel=node('label','Тип площадки'),profile=node('select');
-   for(const [id,label] of Object.entries(profiles)){const o=node('option',label);o.value=id;profile.append(o);}
+   for(const [id,label] of Object.entries(businessProfiles)){const o=node('option',label);o.value=id;profile.append(o);}
    profile.value=s.profile;profileLabel.append(profile);
    function sync(){Object.assign(s,{name:name.value,address:addr.value,area:area.value,zones:zones.value,first:a.value,second:b.value});save();}
    for(const f of [name,addr,area,zones,a,b])f.oninput=sync;
@@ -339,7 +337,7 @@ function renderBusiness(p,s){
    p.append(node('p',[s.area&&s.area+' м²',s.zones].filter(Boolean).join(' · ')));
    const [w,f]=check('Час пик',s.peak);f.onchange=()=>{s.peak=f.checked;save();render();};p.append(w,node('p',businessAdvice(s)),node('small','Доступность и стоимость уточнит SkyNet.'));
    p.append(row(p,'choices'));p.lastChild.append(button('Изменить данные',()=>{s.step='business-fields';save();render();}),
-     button('Сохранить бриф',()=>action(()=>draft({kind:'business',name:s.name,inn:s.inn,address:s.address,area:s.area,zones:s.zones,profile:s.profile,needs:businessAdvice(s)+' '+questions[s.profile][0]+': '+s.first+'. '+questions[s.profile][1]+': '+s.second+'.'})),'primary'));
+     button('Сохранить бриф',()=>action(()=>draft({kind:'business',name:s.name,inn:s.inn,address:s.address,area:s.area,zones:s.zones,profile:s.profile,needs:businessAdvice(s)+' '+businessLoad[s.profile].first+': '+s.first+'. '+businessLoad[s.profile].second+': '+s.second+'.'})),'primary'));
  }
 }
 function updateIntro(){
@@ -361,14 +359,15 @@ function render(previousApplication=applicationScroll()){
  else if(liveFlow&&s.live)liveFlow.renderPanel(p);
  else if(mode==='home')renderHome(p,s);else renderBusiness(p,s);
  const application=currentApplication();
- if(application){
+ const discussing=application&&application.dataset.application!=='business-company';
+ if(discussing){
    application.querySelector('.application-head').after(applicationDiscussion);
    renderMessages(Infinity,true);
  }
  const form=get('chat-form');form.hidden=!(mode==='home'?['address','needs','router'].includes(s.step):s.step==='inn');
- if(liveFlow)form.hidden=Boolean(s.live?.ticket)||['address','addressConfirmed'].includes(s.live?.view.next);
- if(application)form.hidden=false;
- get('message').placeholder=application?'Задайте любой вопрос…':'Напишите сообщение…';
+ if(liveFlow)form.hidden=Boolean(s.live?.ticket)||['address','addressConfirmed','inn','companyConfirmed'].includes(s.live?.view.next);
+ if(discussing)form.hidden=false;
+ get('message').placeholder=discussing?'Задайте любой вопрос…':'Напишите сообщение…';
  p.parentElement.classList.toggle('with-docked-input',Boolean(s.live)&&inputSteps.has(p.dataset.step));
  for(const el of [...form.elements,...p.querySelectorAll('button,input,select')])el.disabled=busy;
  showActivity(busy);

@@ -1,4 +1,11 @@
 export const homeGreeting = 'Привет! Я помогу тебе подобрать тариф. Начнём?\n\nДля начала напиши улицу и номер дома.';
+export const businessGreeting = 'Привет! Подберу интернет для бизнеса. Введите ИНН компании из 10 цифр — я найду её реквизиты и покажу их для проверки.';
+export const businessLoad = {
+  restaurant:{first:'Гостей в Wi-Fi в час пик',second:'Касс и терминалов'},
+  studio:{first:'Рабочих мест',second:'Одновременных отправок больших файлов'},
+  other:{first:'Рабочих мест',second:'Гостей в Wi-Fi в час пик'}
+};
+export const businessProfiles = {restaurant:'Ресторан или кафе',studio:'Дизайн-студия',other:'Другая площадка'};
 export const applicationFollowup = 'Могу ещё чем-нибудь помочь?';
 
 export function answerFromCard(text,{plan,equipment}={}) {
@@ -64,6 +71,10 @@ export function recommend(address,{people=1,calls=false,video=false,games=false}
 export function ceiling(plan, router, wireless = false) {
   if (!router.wan) return null;
   return Math.min(plan.speed, router.wan, wireless ? Infinity : router.lan);
+}
+export function parseInn(value) {
+  if(typeof value!=='string')return '';
+  return value.trim().replace(/^инн[\s:№-]*/iu,'').replace(/[\s-]/g,'');
 }
 export function validInn(value) {
   if (!/^\d{10}$/.test(value)) return false;

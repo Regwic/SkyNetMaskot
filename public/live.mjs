@@ -1,4 +1,4 @@
-import {plans,routers,ceiling,findAddress,suggestAddresses,hasHouseNumber,homeGreeting} from './domain.mjs';
+import {plans,routers,ceiling,findAddress,suggestAddresses,hasHouseNumber,homeGreeting,businessGreeting,businessProfiles,businessLoad,parseInn,validInn} from './domain.mjs';
 import {lookupRouter,assessRouter} from './router-check.mjs';
 import {appendRouterPhoto} from './router-photo.mjs';
 
@@ -13,7 +13,8 @@ export function applicationCard(parent,node,{key,title,category,address,status})
   }
   const heading=node('h2',title);heading.id='application-title';
   article.setAttribute('aria-labelledby',heading.id);
-  header.append(context,heading,node('p',address));
+  header.append(context,heading);
+  if(address)header.append(node('p',address));
   article.append(header);parent.append(article);
   return article;
 }
@@ -67,25 +68,26 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
         if(last?.[0]==='bot'&&(legacyAddressPrompt||legacyRouterPrompt||(!s.live.ticket&&legacyCoveragePrompt))){
           last[1]=response.view.reply;
         }
+        if(response.mode==='business'&&response.view.next==='inn'&&s.messages.length===1&&last?.[0]==='bot')last[1]=businessGreeting;
         apply(response,{message:false});return;
       }
       catch(error){if(error.status!==404)throw error;}
     }
     const result=await request('session',{mode});
-    s.live=result;s.messages=[['bot',mode==='home'?homeGreeting:result.view.reply]];
+    s.live=result;s.messages=[['bot',mode==='home'?homeGreeting:businessGreeting]];
     delete s.applicationMessages;delete s.ticketConsent;
+    delete s.innDraft;delete s.editingInn;delete s.companyNameDraft;
     save();
   }
   function selectionReply(fields){
     const f={...current().live.fields,...fields};
-    const profiles={restaurant:'Ресторан или кафе',studio:'Дизайн-студия',other:'Другая площадка'};
-    if(fields.companyConfirmed)return 'Подтверждаю компанию: '+f.name+' · '+profiles[f.profile];
+    if(fields.companyConfirmed)return 'Подтверждаю компанию: '+f.name+' · '+businessProfiles[f.profile];
     const labels={inn:'ИНН',name:'Компания',address:'Адрес',people:'Человек дома',calls:'Одновременные видеозвонки',video:'Фильмы в 4K',games:'Загрузка больших игр',routerModel:'Роутер',
-      first:f.profile==='restaurant'?'Гостей в Wi-Fi в час пик':'Рабочих мест',second:f.profile==='restaurant'?'Касс и терминалов':'Одновременных отправок больших файлов',area:'Площадь',zones:'Зоны помещения'};
+      ...businessLoad[f.profile],area:'Площадь',zones:'Зоны помещения'};
     return Object.entries(fields).map(([key,value])=>{
       if(key==='plan')return 'Выбираю тариф «'+plans[value].name+'» · '+plans[value].speed+' Мбит/с';
       if(key==='replace')return value?'Добавить роутер '+routers.new.name:'Оставить свой роутер';
-      if(key==='profile')return profiles[value];
+      if(key==='profile')return businessProfiles[value];
       if(!labels[key])return '';
       const text=typeof value==='boolean'?(value?'Да':'Нет'):String(value);
       return labels[key]+': '+text+(key==='area'?' м²':'');
@@ -233,6 +235,75 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
     if(title)section.append(node('h3',title));
     parent.append(section);return section;
   }
+  function innControl(p,state){
+    const s=current(),controls=row(p,'fields');
+    const field=fieldControl(controls,'inn','ИНН компании',s.innDraft??state.fields.inn);
+    field.inputMode='numeric';field.maxLength=30;field.autocomplete='off';field.enterKeyHint='search';
+    const error=node('small','Введите действительный ИНН юрлица из 10 цифр.');
+    error.className='address-error';error.hidden=true;error.id='inn-error';error.setAttribute('role','alert');
+    field.setAttribute('aria-describedby',error.id);
+    controls.append(error);
+    field.oninput=()=>{s.innDraft=field.value;error.hidden=true;field.removeAttribute('aria-invalid');};
+    const find=button('Найти компанию',()=>{
+      const inn=parseInn(field.value);
+      if(!validInn(inn)){error.hidden=false;field.setAttribute('aria-invalid','true');return;}
+      return action(async()=>{
+        await update({inn});delete s.innDraft;delete s.editingInn;save();
+      },'Ищу компанию по ИНН');
+    },'primary');
+    field.onkeydown=event=>{if(event.key==='Enter'&&!event.isComposing){event.preventDefault();find.click();}};
+    controls.append(find);
+  }
+  function companyCard(p,state){
+    const f=state.fields,company=state.company,found=Boolean(company?.name&&!company.manual);
+    const application=applicationCard(p,node,{key:'business-company',title:'Проверьте компанию',
+      category:company?.demo?'Учебные данные':found?'Сведения из открытого реестра':'Реквизиты для заявки',address:company?.name??''});
+    const details=applicationSection(application);
+    const statuses={ACTIVE:'Действующая',LIQUIDATING:'В процессе ликвидации',LIQUIDATED:'Ликвидирована',BANKRUPT:'Банкротство',REORGANIZING:'В процессе реорганизации'};
+    const date=company?.registrationDate?new Date(company.registrationDate+'T00:00:00Z'):null;
+    const activity=[company?.okved,company?.activity].filter(Boolean).join(' · ');
+    const facts=node('dl');facts.className='company-facts';
+    for(const [label,value] of [
+      ['ИНН',f.inn],['ОГРН',company?.ogrn],['КПП',company?.kpp],['Статус',statuses[company?.status]],
+      ['Дата регистрации',date&&Number.isFinite(date.getTime())?date.toLocaleDateString('ru-RU',{timeZone:'UTC'}):null],
+      ['Регион',company?.region],['Правовая форма',company?.legalForm],['Основной ОКВЭД',activity],
+      ['Полное наименование',company?.fullName!==company?.name?company?.fullName:null],['Юридический адрес',company?.registered]
+    ]){
+      if(!value)continue;
+      const fact=node('div');fact.append(node('dt',label),node('dd',value));facts.append(fact);
+    }
+    details.append(facts);
+    if(company?.manual){
+      details.append(node('p',company.lookupStatus==='not_found'?'Компания с таким ИНН не найдена. Проверьте номер или укажите название вручную.':
+        'Справочник не ответил. Можно повторить поиск или указать название вручную.'));
+    }
+    const sources={dadata:['DaData','https://dadata.ru/api/find-party/'],kontragentpro:['KontragentPro','https://kontragentpro.ru/developers']};
+    const source=sources[company?.source];
+    if(source){
+      const link=node('a','Источник: '+source[0]);link.href=source[1];link.target='_blank';link.rel='noopener noreferrer';details.append(link);
+    }
+    const controls=row(applicationSection(application,'Тип площадки'),'fields');
+    const name=found?null:fieldControl(controls,'name','Название компании',f.name);
+    const profileWrap=node('label','Площадка'),profile=node('select');
+    for(const [value,label] of Object.entries(businessProfiles)){const option=node('option',label);option.value=value;profile.append(option);}
+    profile.value=f.profile||'other';profileWrap.append(profile);controls.append(profileWrap);
+    const error=node('small','Укажите название компании.');error.className='address-error';error.hidden=true;error.setAttribute('role','alert');controls.append(error);
+    if(name)name.oninput=()=>{current().companyNameDraft=name.value;error.hidden=true;};
+    if(name)name.value=current().companyNameDraft??name.value;
+    controls.append(node('small','Фактический адрес подключения уточним на следующем шаге.'));
+    controls.append(button('Подтвердить компанию',()=>{
+      const confirmedName=found?company.name:name.value.trim();
+      if(!confirmedName){error.hidden=false;return;}
+      return action(async()=>{
+        await update({name:confirmedName,profile:profile.value,companyConfirmed:true});delete current().companyNameDraft;save();
+      });
+    },'primary'));
+    const alternatives=row(controls,'choices');
+    alternatives.append(button('Изменить ИНН',()=>{
+      current().editingInn=true;delete current().companyNameDraft;render();scrollChat(true);
+    }));
+    if(company?.lookupStatus==='unavailable')alternatives.append(button('Повторить поиск',()=>action(()=>update({inn:f.inn}),'Ищу компанию по ИНН')));
+  }
   function review(p,state){
     const f=state.fields,v=state.view;
     const application=applicationCard(p,node,{key:state.mode+'-review',title:'Проверьте заявку',
@@ -279,8 +350,13 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
     }
     if(state.mode==='business'){
       const workplace=applicationSection(application,f.name);
-      workplace.append(node('p',f.area+' м² · '+f.zones),node('p',f.profile==='restaurant'?'Гостей: '+f.first+' · касс и терминалов: '+f.second:'Рабочих мест: '+f.first+' · параллельных отправок: '+f.second));
-      workplace.append(node('p',f.profile==='restaurant'?'Специалист проверит разделение гостевого Wi-Fi и рабочих систем.':'Специалист уточнит исходящую скорость и подключение рабочих станций.'));
+      const load=businessLoad[f.profile]??businessLoad.other;
+      workplace.append(node('p',f.area+' м² · '+f.zones),node('p',load.first+': '+f.first+' · '+load.second.toLowerCase()+': '+f.second));
+      workplace.append(node('p',{
+        restaurant:'Специалист проверит разделение гостевого Wi-Fi и рабочих систем.',
+        studio:'Специалист уточнит исходящую скорость и подключение рабочих станций.',
+        other:'Специалист рассчитает нагрузку рабочих мест и гостевого Wi-Fi.'
+      }[f.profile]));
       if(v.technicalCheckRequired)workplace.append(node('small','Специалист проверит техническую возможность и стоимость по адресу.'));
     }
     const contacts=applicationSection(application,'Контакты');
@@ -372,26 +448,27 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
       return;
     }
 
-    const controls=row(p,'fields');
     const next=v.next;
-    if(next==='companyConfirmed'){
-      if(state.company?.registered)p.append(node('small','Адрес регистрации: '+state.company.registered+'. Укажите фактическую точку подключения отдельно.'));
-      const name=fieldControl(controls,'name','Компания',f.name),profileWrap=node('label','Площадка'),profile=node('select');
-      for(const [value,label] of [['restaurant','Ресторан или кафе'],['studio','Дизайн-студия'],['other','Другая площадка']]){const option=node('option',label);option.value=value;profile.append(option);}
-      profile.value=f.profile||'other';profileWrap.append(profile);controls.append(profileWrap);
-      controls.append(button('Подтвердить компанию',()=>action(()=>update({name:name.value,profile:profile.value,companyConfirmed:true})), 'primary'));return;
+    if(next==='inn'||(next==='companyConfirmed'&&current().editingInn)){
+      p.dataset.step='inn';
+      innControl(p,state);
+      if(next==='companyConfirmed')p.append(button('Вернуться к карточке',()=>{
+        delete current().editingInn;delete current().innDraft;save();render();
+      }));
+      return;
     }
+    if(next==='companyConfirmed'){
+      companyCard(p,state);return;
+    }
+    const controls=row(p,'fields');
     if(next==='address'||next==='addressConfirmed'){
       addressControl(controls,state);return;
     }
     if(['calls','video','games'].includes(next)){
       const options=row(controls,'choices');for(const [label,value] of [['Да',true],['Нет',false]])options.append(button(label,()=>action(()=>update({[next]:value}))));return;
     }
-    if(next==='profile'){
-      for(const [value,label] of [['restaurant','Ресторан'],['studio','Студия'],['other','Другое']])controls.append(button(label,()=>action(()=>update({profile:value}))));return;
-    }
     if(next==='routerModel'){routerControl(controls,state);return;}
-    const labels={name:'Название компании или ИНН',people:'Человек дома',first:f.profile==='restaurant'?'Гостей в Wi-Fi в час пик':'Рабочих мест',second:f.profile==='restaurant'?'Касс и терминалов':'Одновременных отправок больших файлов',area:'Площадь, м²',zones:'Зоны помещения'};
+    const labels={people:'Человек дома',...businessLoad[f.profile],area:'Площадь, м²',zones:'Зоны помещения'};
     const numeric=['people','first','second','area'].includes(next);
     const field=fieldControl(controls,next,labels[next]||next,f[next],numeric?'number':'text');
     field.enterKeyHint='go';
@@ -399,7 +476,6 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
       if(event.key==='Enter'&&!event.isComposing){event.preventDefault();controls.querySelector('button.primary')?.click();}
     };
     controls.append(button('Продолжить',()=>action(async()=>{
-      if(next==='name'&&/^\d{10}$/.test(field.value))return submit(field.value);
       const value=numeric?Number(field.value):field.value.trim();
       if(field.value==='')throw new Error('Заполните поле.');
       await update({[next]:value});
