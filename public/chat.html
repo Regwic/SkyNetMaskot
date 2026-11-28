@@ -1,4 +1,4 @@
-<!doctype html><html lang="ru" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+<!doctype html><html lang="ru" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>
 :root{--g:#74b52b;--g2:#52c235;--g3:#6fd979;--slate:#27353d;--bg:#fff;--card:#fff;--tx:#333;--tx2:#5d6870;--line:#d9d9d9;--mx:72%;--my:30%;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161d21;--card:#1f2a30;--tx:#e8ecee;--tx2:#a5b1b8;--line:#33424a}}
@@ -82,7 +82,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 .c a{display:block;text-align:right;border-top:1px dashed var(--line);padding-top:14px;font-size:24px}
 @media (max-width:980px){.wrap{grid-template-columns:1fr}.l{min-height:360px}nav,.sub,.top .ph,.top button:not([aria-pressed]){display:none}.top{overflow-x:auto}.hd{height:110px}.logo b{font-size:60px}.logo sup{top:22px;left:calc(16px + 84px)}.logo small{bottom:20px;left:16px}.chat{height:560px}.top{font-size:17px}.hero{min-height:0}}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition-duration:.01s!important}}
-</style><link rel="stylesheet" href="/style.css"><style>.hero{min-height:0}.wrap{padding:24px;max-width:none}.l{min-height:480px}.chat{height:540px;min-height:540px}.mode-tabs{display:flex;gap:8px;margin-bottom:14px}.mode-tabs button{font:inherit;border:1px solid #ffffff66;color:white;background:none;padding:5px 12px;border-radius:4px;cursor:pointer}.mode-tabs button[aria-pressed=true]{background:#74b52b;color:#10200a;border-color:#74b52b}@media(max-width:980px){.wrap{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}.l{min-height:480px}h1{font-size:80px}.blob{width:130px}}@media(max-width:640px){.wrap{grid-template-columns:1fr;padding:16px}.l{min-height:150px;padding-left:100px;justify-content:center}.blob{width:70px;top:35px}h1{font-size:44px}.lead{font-size:18px;margin-top:8px}.chat{height:540px;min-height:540px}}</style></head><body><section class="hero" id="assistant">
+</style><style>.hero{min-height:0}.wrap{padding:24px;max-width:none}.l{min-height:480px}.chat{height:540px;min-height:540px}.mode-tabs{display:flex;gap:8px;margin-bottom:14px}.mode-tabs button{font:inherit;border:1px solid #ffffff66;color:white;background:none;padding:5px 12px;border-radius:4px;cursor:pointer}.mode-tabs button[aria-pressed=true]{background:#74b52b;color:#10200a;border-color:#74b52b}@media(max-width:980px){.wrap{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}.l{min-height:480px}h1{font-size:80px}.blob{width:130px}}@media(max-width:640px){.wrap{grid-template-columns:1fr;padding:16px}.l{min-height:150px;padding-left:100px;justify-content:center}.blob{width:70px;top:35px}h1{font-size:44px}.lead{font-size:18px;margin-top:8px}.chat{height:540px;min-height:540px}}</style><link rel="stylesheet" href="/style.css"></head><body><section class="hero" id="assistant">
 <div class="wrap">
   <div class="l">
     <div class="blob" id="blob"><div class="eye"></div><div class="eye"></div></div>
@@ -90,9 +90,9 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
     <p class="lead" id="intro"></p>
   </div>
   <div class="chat" role="region" aria-label="Чат с Лучом">
-    <div class="chat-header"><div class="mode-tabs" role="group" aria-label="Режим подключения"><button type="button" data-mode="home">Для дома</button><button type="button" data-mode="business">Для бизнеса</button></div><button type="button" class="clear-chat" id="clear-chat" title="Начать новый диалог">Очистить чат</button></div><div class="chat-scroll"><div class="history" id="history" aria-live="polite"></div><div id="panel"></div></div>
+    <div class="chat-header"><div class="mode-tabs" role="group" aria-label="Режим подключения"><button type="button" data-mode="home">Для дома</button><button type="button" data-mode="business">Для бизнеса</button></div><button type="button" class="expand-chat" id="expand-chat" aria-expanded="false">На весь экран</button><button type="button" class="clear-chat" id="clear-chat" title="Начать новый диалог">Очистить чат</button></div><div class="chat-scroll"><div class="history" id="history" aria-live="polite"></div><div id="panel"></div></div>
 
-    <form id="chat-form"><input id="message" required maxlength="1200" autocomplete="off" aria-label="Сообщение для Луча"><button class="go">Отправить</button></form>
+    <form id="chat-form"><input id="message" placeholder="Напишите сообщение…" enterkeyhint="send" required maxlength="1200" autocomplete="off" aria-label="Сообщение для Луча"><button class="go">Отправить</button></form>
   </div>
 </div>
 </section>

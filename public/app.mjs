@@ -281,9 +281,13 @@ function renderBusiness(p,s){
      button('Сохранить бриф',()=>action(()=>draft({kind:'business',name:s.name,inn:s.inn,address:s.address,area:s.area,zones:s.zones,profile:s.profile,needs:businessAdvice(s)+' '+questions[s.profile][0]+': '+s.first+'. '+questions[s.profile][1]+': '+s.second+'.'})),'primary'));
  }
 }
+function updateIntro(){
+ const compact=matchMedia('(max-width:767px)').matches;
+ get('intro').textContent=mode==='home'?(compact?'Подберу тариф и проверю ваш роутер.':'Подберём домашний интернет и проверим, какую скорость пропустит ваш роутер.'):(compact?'Подготовлю заявку на интернет для бизнеса.':'Соберём требования к интернету для бизнеса и подготовим заявку.');
+}
 function render(){
  const s=current(),p=get('panel');
- get('intro').textContent=mode==='home'?'Подберём домашний интернет и проверим, какую скорость пропустит ваш роутер.':'Соберём требования к интернету для бизнеса и подготовим заявку.';
+ updateIntro();
  for(const b of document.querySelectorAll('[data-mode]')){b.setAttribute('aria-pressed',String(b.dataset.mode===mode));b.disabled=busy;}
  renderMessages();
  p.replaceChildren();p.className='panel';p.dataset.step=s.step;
@@ -323,9 +327,38 @@ render();
 
 async function initializeLive(){
  liveFlow=await createLiveFlow({get,current,save,say,node,button,row,card,input,check,action,render,scrollChat});
- const notice=node('small',liveFlow?(liveFlow.config.llmConfigured?'Yandex AI Studio настроен':'Сервер подключён · DeepSeek ожидает настройки'):'Учебный режим · сервер DeepSeek ещё не подключён');
- notice.className='connection-status';
- document.querySelector('.chat-header').after(notice);
  if(liveFlow)await action(()=>liveFlow.ensure(mode),'Открываю диалог');
 }
 initializeLive().catch(error=>{say(error.message,'error');render();});
+
+// The parent owns the visible viewport; an iframe cannot observe the iOS keyboard.
+const expandChat=get('expand-chat');
+function setExpanded(expanded){
+ document.documentElement.classList.toggle('chat-expanded',expanded);
+ expandChat.textContent=expanded?'Вернуться на сайт':'На весь экран';
+ expandChat.setAttribute('aria-expanded',String(expanded));
+}
+function sendViewportAction(data){
+ if(window.parent!==window)window.parent.postMessage({type:'luch:viewport',...data},location.origin);
+ else if('expanded' in data)setExpanded(data.expanded);
+}
+expandChat.onclick=()=>sendViewportAction({expanded:expandChat.getAttribute('aria-expanded')!=='true'});
+window.addEventListener('message',event=>{
+ if(event.source===window.parent&&event.origin===location.origin&&event.data?.type==='luch:expanded'){
+  if(typeof event.data.available==='boolean')expandChat.hidden=!event.data.available;
+  setExpanded(event.data.expanded===true);
+ }
+});
+document.addEventListener('focusin',event=>{
+ if(event.target.matches('input:not([type=checkbox]),select,textarea'))sendViewportAction({editing:true});
+});
+document.addEventListener('focusout',()=>{
+ requestAnimationFrame(()=>sendViewportAction({editing:document.activeElement?.matches('input:not([type=checkbox]),select,textarea')??false}));
+});
+document.addEventListener('keydown',event=>{if(event.key==='Escape')sendViewportAction({expanded:false});});
+function updateStandaloneViewport(){
+ if(window.parent===window)document.documentElement.style.setProperty('--chat-viewport-height',(window.visualViewport?.height??innerHeight)+'px');
+}
+window.visualViewport?.addEventListener('resize',updateStandaloneViewport);
+window.addEventListener('resize',updateIntro);
+updateStandaloneViewport();

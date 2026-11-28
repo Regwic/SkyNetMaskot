@@ -150,6 +150,10 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
     const labels={name:'Название компании или ИНН',address:'Улица, дом, корпус',people:'Человек дома',first:f.profile==='restaurant'?'Гостей в Wi-Fi в час пик':'Рабочих мест',second:f.profile==='restaurant'?'Касс и терминалов':'Одновременных отправок больших файлов',area:'Площадь, м²',zones:'Зоны помещения',routerModel:'Модель роутера или «не знаю»'};
     const numeric=['people','first','second','area'].includes(next);
     const field=fieldControl(controls,next,labels[next]||next,f[next],numeric?'number':'text');
+    field.enterKeyHint='go';
+    field.onkeydown=event=>{
+      if(event.key==='Enter'&&!event.isComposing){event.preventDefault();controls.querySelector('button.primary')?.click();}
+    };
     controls.append(button('Продолжить',()=>action(async()=>{
       if(next==='name'&&/^\d{10}$/.test(field.value))return submit(field.value);
       const value=numeric?Number(field.value):field.value.trim();
@@ -157,7 +161,9 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
       await update({[next]:value});
     }),'primary'));
     if(next==='address'){
-      const examples=row(controls,'choices');
+      const disclosure=node('details');disclosure.className='address-examples';
+      disclosure.append(node('summary','Примеры учебных адресов'));controls.append(disclosure);
+      const examples=row(disclosure,'choices');
       for(const address of ['ул. Репищева, 20','пр. Медиков, 3','ул. Профессора Попова, 5'])examples.append(button(address,()=>action(()=>update({address}))));
     }
     if(['area','zones'].includes(next)&&!config.visionConfigured)controls.append(node('small','Распознавание планировок ещё не настроено. Площадь и зоны можно указать вручную.'));
