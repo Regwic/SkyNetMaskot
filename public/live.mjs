@@ -323,6 +323,11 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
     if(source){
       const link=node('a','Источник: '+source[0]);link.href=source[1];link.target='_blank';link.rel='noopener noreferrer';details.append(link);
     }
+    if(company?.activitySource==='fns_bfo'){
+      const link=node('a',source?'Источник ОКВЭД: ГИР БО ФНС':'Источник: ГИР БО ФНС');
+      link.href='https://bo.nalog.gov.ru/'+(company.activitySourceId?'organizations-card/'+company.activitySourceId:'');
+      link.target='_blank';link.rel='noopener noreferrer';details.append(node('br'),link);
+    }
     const controls=row(applicationSection(application,'Сфера деятельности'),'fields');
     const name=found?null:fieldControl(controls,'name','Название компании',f.name);
     controls.append(node('strong',assessment.sector??'Сфера пока не определена'));
