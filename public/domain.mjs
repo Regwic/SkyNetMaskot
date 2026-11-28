@@ -14,9 +14,24 @@ export const routers = {
   new: {name:'Cudy WR3000', wan:1000, lan:1000, wifi:'Wi-Fi 6, 2,4 и 5 ГГц', price:3500},
   unknown: {name:'Модель не подтверждена'}
 };
+function addressKey(value) {
+  return value.toLowerCase().replace(/ё/g,'е')
+    .replace(/(?:^|[\s,.])(?:санкт[ -]петербург|спб|улица|проспект|пр-т|ул|пр|дом|д)(?=[\s,.]|$)/g,' ')
+    .replace(/[,.]/g,' ').replace(/\s+/g,' ').trim();
+}
 export function findAddress(value) {
-  const key = value.toLowerCase().replace(/ё/g,'е').replace(/(?:улица|проспект|ул\.|пр\.|дом|д\.|,)/g,' ').replace(/\s+/g,' ').trim();
-  return addresses.find(a=>a.key===key);
+  return addresses.find(a=>a.key===addressKey(value));
+}
+export function suggestAddresses(value) {
+  const key=addressKey(value);
+  if(key.length<2)return [];
+  const words=key.split(' ');
+  return addresses.filter(address=>words.every(word=>address.key.split(' ').some(part=>part.startsWith(word))))
+    .map(address=>address.name);
+}
+export function hasHouseNumber(value) {
+  const key=addressKey(value);
+  return /\p{L}/u.test(key)&&/\s\d+[а-я]?(?:[кcс]\d+|[/-]\d+)?(?=\s|$)/iu.test(key);
 }
 export function recommend(address,{people=1,calls=false,video=false,games=false}) {
   if (!address) return [];

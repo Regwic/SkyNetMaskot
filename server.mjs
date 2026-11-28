@@ -5,7 +5,7 @@ import {createRuntimeStore,storageConfigured} from './lib/runtime-store.mjs';
 import {pathToFileURL} from 'node:url';
 import {createService} from './lib/service.mjs';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
-import {addresses,plans,routers,validInn,demoCompanies} from './public/domain.mjs';
+import {addresses,plans,routers,validInn,demoCompanies,suggestAddresses} from './public/domain.mjs';
 
 const llm=createYandexAI();
 let servicePromise;
@@ -59,6 +59,22 @@ function operatorAuthorized(req){
   return left.length===right.length&&timingSafeEqual(left,right);
 }
 const rateLimits=new Map();
+async function addressSuggestions(query){
+  if(typeof query!=='string'||query.trim().length<3||query.length>240)return [];
+  const local=suggestAddresses(query);
+  if(!process.env.DADATA_TOKEN)return local;
+  try{
+    const response=await fetch('https://suggestions.dadata.ru/suggestions/api/4_1/rs/suggest/address',{
+      method:'POST',
+      headers:{Authorization:'Token '+process.env.DADATA_TOKEN,'Content-Type':'application/json'},
+      body:JSON.stringify({query,count:5,locations:[{region_fias_id:'c2deb16a-0330-4f05-821f-1d09c93331e6'},{region_fias_id:'6d1ebb35-70c6-4129-bd55-da3969658f5d'}],restrict_value:true,from_bound:{value:'house'},to_bound:{value:'house'}}),
+      signal:AbortSignal.timeout(2200)
+    });
+    if(!response.ok)return [];
+    const result=await response.json();
+    return [...new Set(result.suggestions.filter(item=>item.data?.house&&typeof item.value==='string'&&item.value.length<=240).map(item=>item.value))];
+  }catch{return local;}
+}
 function rateAllowed(key){
   const now=Date.now(),entry=rateLimits.get(key);
   if(!entry||now-entry.at>60000){rateLimits.set(key,{at:now,count:1});return true;}
@@ -83,7 +99,11 @@ export async function handler(req,res){
       if(req.method==='OPTIONS'){res.writeHead(204);return res.end();}
       if(!rateAllowed(req.socket.remoteAddress))return json(res,429,{error:'Слишком много запросов. Повторите через минуту.'});
       if(rateLimits.size>5000)for(const [key,entry] of rateLimits)if(Date.now()-entry.at>60000)rateLimits.delete(key);
-      if(path==='/api/config'&&req.method==='GET')return json(res,200,{backend:storageConfigured(),llmConfigured:llm.configured,visionConfigured:llm.visionConfigured,companyLookup:Boolean(process.env.DADATA_TOKEN),educationalData:true,storageConfigured:storageConfigured()});
+      if(path==='/api/config'&&req.method==='GET')return json(res,200,{backend:storageConfigured(),llmConfigured:llm.configured,visionConfigured:llm.visionConfigured,companyLookup:Boolean(process.env.DADATA_TOKEN),addressLookup:Boolean(process.env.DADATA_TOKEN),educationalData:true,storageConfigured:storageConfigured()});
+      if(path==='/api/address-suggestions'&&req.method==='POST'){
+        const data=await body(req);
+        return json(res,200,{addresses:await addressSuggestions(data?.query)});
+      }
       if(path.startsWith('/api/operator')){
         if(!operatorAuthorized(req))return json(res,401,{error:'Требуется ключ специалиста'});
         const service=await getService();

@@ -298,7 +298,7 @@ function render(){
    p.prepend(confirmation);
  }
  const form=get('chat-form');form.hidden=!(mode==='home'?['address','needs','router'].includes(s.step):s.step==='inn');
- if(liveFlow)form.hidden=Boolean(s.live?.ticket);
+ if(liveFlow)form.hidden=Boolean(s.live?.ticket)||['address','addressConfirmed'].includes(s.live?.view.next);
  for(const el of [...form.elements,...p.querySelectorAll('button,input,select')])el.disabled=busy;
  showActivity(busy);
  p.inert=busy;
@@ -326,35 +326,3 @@ async function initializeLive(){
  if(liveFlow)await action(()=>liveFlow.ensure(mode),'Открываю диалог');
 }
 initializeLive().catch(error=>{say(error.message,'error');render();});
-
-// The parent owns the visible viewport; an iframe cannot observe the iOS keyboard.
-const expandChat=get('expand-chat');
-function setExpanded(expanded){
- document.documentElement.classList.toggle('chat-expanded',expanded);
- expandChat.textContent=expanded?'Вернуться на сайт':'На весь экран';
- expandChat.setAttribute('aria-expanded',String(expanded));
-}
-function sendViewportAction(data){
- if(window.parent!==window)window.parent.postMessage({type:'luch:viewport',...data},location.origin);
- else if('expanded' in data)setExpanded(data.expanded);
-}
-expandChat.onclick=()=>sendViewportAction({expanded:expandChat.getAttribute('aria-expanded')!=='true'});
-window.addEventListener('message',event=>{
- if(event.source===window.parent&&event.origin===location.origin&&event.data?.type==='luch:expanded'){
-  if(typeof event.data.available==='boolean')expandChat.hidden=!event.data.available;
-  setExpanded(event.data.expanded===true);
- }
-});
-document.addEventListener('focusin',event=>{
- if(event.target.matches('input:not([type=checkbox]),select,textarea'))sendViewportAction({editing:true});
-});
-document.addEventListener('focusout',()=>{
- requestAnimationFrame(()=>sendViewportAction({editing:document.activeElement?.matches('input:not([type=checkbox]),select,textarea')??false}));
-});
-document.addEventListener('keydown',event=>{if(event.key==='Escape')sendViewportAction({expanded:false});});
-function updateStandaloneViewport(){
- if(window.parent===window)document.documentElement.style.setProperty('--chat-viewport-height',(window.visualViewport?.height??innerHeight)+'px');
-}
-window.visualViewport?.addEventListener('resize',updateStandaloneViewport);
-window.addEventListener('resize',updateIntro);
-updateStandaloneViewport();

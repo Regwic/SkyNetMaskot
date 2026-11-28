@@ -2,7 +2,7 @@
 @media(max-width:767px){
  html{scroll-padding-bottom:16px}
  body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
- #luch-frame{height:max(480px,calc(var(--luch-page-height,100svh) - 104px))!important;width:var(--luch-page-width,100vw)!important;max-width:none;margin-left:calc((100% - var(--luch-page-width,100vw))/2)}
+ #luch-frame{height:max(480px,calc(100svh - 104px))!important;width:var(--luch-page-width,100vw)!important;max-width:none;margin-left:calc((100% - var(--luch-page-width,100vw))/2)}
  .luch-cookie{position:static!important;font-size:14px!important;line-height:1.45;padding:16px!important}
  .luch-cookie button{min-height:44px;min-width:44px;font-size:16px}
 }
@@ -13,4 +13,3 @@
  .luch-menu-close{position:absolute;right:16px;top:max(12px,env(safe-area-inset-top));border:1px solid #ddd;border-radius:10px;padding:8px 16px;background:white;color:#27353d}
 }
 body.luch-overlay{overflow:hidden}
-#luch-frame.luch-fullscreen{position:fixed;top:var(--luch-viewport-top,0px);left:var(--luch-viewport-left,0px);width:var(--luch-viewport-width,100%)!important;height:var(--luch-viewport-height,100dvh)!important;margin:0;z-index:10000;background:white}

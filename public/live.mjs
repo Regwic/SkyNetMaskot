@@ -1,9 +1,10 @@
-import {plans,routers} from './domain.mjs';
+import {plans,routers,findAddress,suggestAddresses,hasHouseNumber} from './domain.mjs';
 export async function createLiveFlow({get,current,save,say,node,button,row,card,input,check,action,render,scrollChat}){
   const base=(window.LUCH_API_BASE||'').replace(/\/$/,'');
   let generation=0;
+  let cancelAddressLookup=()=>{};
   const controllers=new Set();
-  function cancel(){generation++;for(const controller of controllers)controller.abort();controllers.clear();}
+  function cancel(){generation++;cancelAddressLookup();for(const controller of controllers)controller.abort();controllers.clear();}
   async function request(path,data){
     const started=generation,controller=new AbortController();controllers.add(controller);
     try{
@@ -36,7 +37,14 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
   }
   async function ensure(mode){
     const s=current();if(s.live){
-      try{const response=await request('session/read',credentials());apply(response,{message:false});return;}
+      try{
+        const response=await request('session/read',credentials());
+        const last=s.messages.at(-1);
+        if(response.view.next==='addressConfirmed'&&last?.[0]==='bot'&&last[1]==='Проверьте адрес в карточке и подтвердите точку подключения.'){
+          last[1]=response.view.reply;
+        }
+        apply(response,{message:false});return;
+      }
       catch(error){if(error.status!==404)throw error;}
     }
     const result=await request('session',{mode});s.live=result;s.messages=[['bot',result.view.reply]];save();
@@ -45,7 +53,6 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
     const f={...current().live.fields,...fields};
     const profiles={restaurant:'Ресторан или кафе',studio:'Дизайн-студия',other:'Другая площадка'};
     if(fields.companyConfirmed)return 'Подтверждаю компанию: '+f.name+' · '+profiles[f.profile];
-    if(fields.addressConfirmed)return 'Подтверждаю адрес: '+f.address;
     const labels={inn:'ИНН',name:'Компания',address:'Адрес',people:'Человек дома',calls:'Одновременные видеозвонки',video:'Фильмы в 4K',games:'Загрузка больших игр',routerModel:'Роутер',
       first:f.profile==='restaurant'?'Гостей в Wi-Fi в час пик':'Рабочих мест',second:f.profile==='restaurant'?'Касс и терминалов':'Одновременных отправок больших файлов',area:'Площадь',zones:'Зоны помещения'};
     return Object.entries(fields).map(([key,value])=>{
@@ -70,6 +77,92 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
   }
   function fieldControl(p,key,label,value,type='text'){
     const [wrap,field]=input(label,value??'',type);p.append(wrap);return field;
+  }
+  function addressControl(controls,state){
+    const group=row(controls,'address-field');
+    const list=node('div');
+    list.id='address-suggestions';list.className='address-suggestions';list.hidden=true;
+    list.setAttribute('role','listbox');list.setAttribute('aria-label','Подходящие адреса');
+    group.append(list);
+    const field=fieldControl(group,'address','Улица, дом, корпус',current().addressDraft??state.fields.address);
+    field.maxLength=240;field.autocomplete='off';field.spellcheck=false;field.enterKeyHint='go';
+    field.setAttribute('role','combobox');field.setAttribute('aria-autocomplete','list');
+    field.setAttribute('aria-controls',list.id);field.setAttribute('aria-expanded','false');
+    const error=node('small','Укажите улицу и номер дома.');
+    error.className='address-error';error.hidden=true;error.id='address-error';
+    error.setAttribute('role','alert');field.setAttribute('aria-describedby',error.id);
+    let matches=[],active=-1,timer,controller;
+    cancelAddressLookup=()=>{clearTimeout(timer);controller?.abort();};
+    function show(values){
+      matches=values;active=-1;list.replaceChildren();
+      list.hidden=!values.length;field.setAttribute('aria-expanded',String(!list.hidden));
+      field.removeAttribute('aria-activedescendant');
+      values.forEach((value,index)=>{
+        const option=button(value,()=>accept(value));
+        option.id='address-option-'+index;option.tabIndex=-1;
+        option.setAttribute('role','option');option.setAttribute('aria-selected','false');
+        option.onpointerdown=event=>{if(event.pointerType==='mouse')event.preventDefault();};
+        list.append(option);
+      });
+      if(values.length){
+        const top=group.closest('.chat-scroll')?.getBoundingClientRect().top??0;
+        list.style.maxHeight=Math.max(48,Math.min(184,group.getBoundingClientRect().top-top-8))+'px';
+      }
+    }
+    function accept(value){
+      const address=findAddress(value)?.name??value.trim();
+      if(!hasHouseNumber(address)){
+        error.hidden=false;field.setAttribute('aria-invalid','true');return;
+      }
+      cancelAddressLookup();show([]);
+      return action(async()=>{
+        await update({address,addressConfirmed:true});
+        delete current().addressDraft;save();
+      },'Проверяю адрес');
+    }
+    field.oninput=()=>{
+      error.hidden=true;field.removeAttribute('aria-invalid');
+      const query=field.value.trim();
+      current().addressDraft=field.value;
+      cancelAddressLookup();
+      const local=suggestAddresses(query);
+      show(local);
+      if(!config.addressLookup||query.length<3||findAddress(query))return;
+      timer=setTimeout(async()=>{
+        const pending=new AbortController();controller=pending;
+        try{
+          const response=await fetch(base+'/api/address-suggestions',{
+            method:'POST',headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({query}),signal:AbortSignal.any([pending.signal,AbortSignal.timeout(3000)])
+          });
+          if(!response.ok)return;
+          const result=await response.json();
+          if(!pending.signal.aborted&&field.isConnected&&field.value.trim()===query&&Array.isArray(result.addresses)){
+            const merged=new Set([...local,...result.addresses.map(value=>findAddress(value)?.name??value)]);
+            show([...merged].slice(0,5));
+          }
+        }catch{ /* Manual address input is always available. */ }
+      },350);
+    };
+    field.onkeydown=event=>{
+      if(event.isComposing)return;
+      if(event.key==='Escape'){cancelAddressLookup();show([]);return;}
+      if(event.key==='Enter'){event.preventDefault();accept(matches[active]??field.value);return;}
+      if(!matches.length||!['ArrowUp','ArrowDown'].includes(event.key))return;
+      event.preventDefault();
+      active=active<0?(event.key==='ArrowDown'?0:matches.length-1)
+        :(active+matches.length+(event.key==='ArrowDown'?1:-1))%matches.length;
+      Array.from(list.children).forEach((option,index)=>option.setAttribute('aria-selected',String(index===active)));
+      const selected=list.children[active];
+      field.setAttribute('aria-activedescendant',selected.id);
+      if(selected.offsetTop<list.scrollTop)list.scrollTop=selected.offsetTop;
+      else if(selected.offsetTop+selected.offsetHeight>list.scrollTop+list.clientHeight)
+        list.scrollTop=selected.offsetTop+selected.offsetHeight-list.clientHeight;
+    };
+    group.onfocusout=event=>{
+      if(event.relatedTarget&&!group.contains(event.relatedTarget)){cancelAddressLookup();show([]);}
+    };
+    controls.append(button('Продолжить',()=>accept(field.value),'primary'));
   }
   function review(p,state){
     const f=state.fields,v=state.view;
@@ -115,6 +208,7 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
     },'primary'));
   }
   function renderPanel(p){
+    cancelAddressLookup();
     const state=current().live;
     if(!state)return;
     const f=state.fields,v=state.view;
@@ -137,9 +231,8 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
       profile.value=f.profile||'other';profileWrap.append(profile);controls.append(profileWrap);
       controls.append(button('Подтвердить компанию',()=>action(()=>update({name:name.value,profile:profile.value,companyConfirmed:true})), 'primary'));return;
     }
-    if(next==='addressConfirmed'){
-      const address=fieldControl(controls,'address','Фактический адрес',f.address);
-      controls.append(button('Подтвердить адрес',()=>action(()=>update({address:address.value,addressConfirmed:true})),'primary'));return;
+    if(next==='address'||next==='addressConfirmed'){
+      addressControl(controls,state);return;
     }
     if(['calls','video','games'].includes(next)){
       const options=row(controls,'choices');for(const [label,value] of [['Да',true],['Нет',false]])options.append(button(label,()=>action(()=>update({[next]:value}))));return;
@@ -147,7 +240,7 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
     if(next==='profile'){
       for(const [value,label] of [['restaurant','Ресторан'],['studio','Студия'],['other','Другое']])controls.append(button(label,()=>action(()=>update({profile:value}))));return;
     }
-    const labels={name:'Название компании или ИНН',address:'Улица, дом, корпус',people:'Человек дома',first:f.profile==='restaurant'?'Гостей в Wi-Fi в час пик':'Рабочих мест',second:f.profile==='restaurant'?'Касс и терминалов':'Одновременных отправок больших файлов',area:'Площадь, м²',zones:'Зоны помещения',routerModel:'Модель роутера или «не знаю»'};
+    const labels={name:'Название компании или ИНН',people:'Человек дома',first:f.profile==='restaurant'?'Гостей в Wi-Fi в час пик':'Рабочих мест',second:f.profile==='restaurant'?'Касс и терминалов':'Одновременных отправок больших файлов',area:'Площадь, м²',zones:'Зоны помещения',routerModel:'Модель роутера или «не знаю»'};
     const numeric=['people','first','second','area'].includes(next);
     const field=fieldControl(controls,next,labels[next]||next,f[next],numeric?'number':'text');
     field.enterKeyHint='go';
