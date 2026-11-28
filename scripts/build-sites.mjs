@@ -1,6 +1,8 @@
 import {cp,copyFile,mkdir,writeFile} from 'node:fs/promises';
+import {copyRouterOcrAssets} from './router-ocr-assets.mjs';
 await mkdir('dist',{recursive:true});
 await cp('public','dist',{recursive:true});
+await copyRouterOcrAssets('dist');
 await copyFile('scripts/sites-transport.mjs','dist/transport.mjs');
 
 const backend=process.env.SITE_API_BASE_URL||'';

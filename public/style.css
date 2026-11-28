@@ -91,6 +91,7 @@ button:disabled,input:disabled,select:disabled{opacity:.6;cursor:wait}
 .chat button{min-height:44px;min-width:44px;touch-action:manipulation}
 .chat input:not([type=checkbox]),.chat select{min-height:48px}
 .panel label.check{min-height:44px;cursor:pointer;line-height:1.5}
+.panel .router-photo-button{width:100%;border-style:dashed}
 .panel input[type=checkbox]{width:22px;height:22px}
 .bubble{white-space:pre-wrap}
 .chat button:focus-visible,.chat input:focus-visible,.chat select:focus-visible{outline:3px solid #b6e981;outline-offset:3px}

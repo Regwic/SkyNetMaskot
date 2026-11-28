@@ -4,6 +4,7 @@ import {createYandexAI} from './lib/llm.mjs';
 import {createRuntimeStore,storageConfigured} from './lib/runtime-store.mjs';
 import {pathToFileURL} from 'node:url';
 import {createService} from './lib/service.mjs';
+import {routerOcrAssets} from './scripts/router-ocr-assets.mjs';
 import {searchAddressDirectory} from './lib/address-directory.mjs';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {demoHome,plans,routers,validInn,demoCompanies} from './public/domain.mjs';
@@ -14,7 +15,7 @@ async function getService(){
   if(!servicePromise)servicePromise=createRuntimeStore().then(store=>createService({store,llm})).catch(error=>{servicePromise=undefined;throw error;});
   return servicePromise;
 }
-const files={'/':'index.html','/chat.html':'chat.html','/page-shell.js':'page-shell.js','/page-shell.css':'page-shell.css','/live.mjs':'live.mjs','/runtime-config.js':'runtime-config.js','/specialist.html':'specialist.html','/specialist.mjs':'specialist.mjs','/style.css':'style.css','/app.mjs':'app.mjs','/message-motion.mjs':'message-motion.mjs','/domain.mjs':'domain.mjs','/transport.mjs':'transport.mjs'};
+const files={'/':'index.html','/chat.html':'chat.html','/page-shell.js':'page-shell.js','/page-shell.css':'page-shell.css','/live.mjs':'live.mjs','/runtime-config.js':'runtime-config.js','/specialist.html':'specialist.html','/specialist.mjs':'specialist.mjs','/style.css':'style.css','/app.mjs':'app.mjs','/message-motion.mjs':'message-motion.mjs','/router-photo.mjs':'router-photo.mjs','/domain.mjs':'domain.mjs','/transport.mjs':'transport.mjs'};
 const types={html:'text/html',css:'text/css',mjs:'text/javascript',js:'text/javascript',css:'text/css',svg:'image/svg+xml',webp:'image/webp',jpg:'image/jpeg',png:'image/png',ttf:'font/ttf'};
 
 function json(res,status,data) {
@@ -129,6 +130,13 @@ export async function handler(req,res){
         res.writeHead(200,{'Content-Type':types[resource.split('.').at(-1)]??'application/octet-stream'});
         return res.end(content);
       }catch{return json(res,404,{error:'Файл не найден'});}
+    }
+    if(req.method==='GET' && path.startsWith('/router-ocr/')){
+      const asset=path.slice('/router-ocr/'.length);
+      if(!Object.hasOwn(routerOcrAssets,asset))return json(res,404,{error:'Файл не найден'});
+      const content=await readFile(new URL(routerOcrAssets[asset],import.meta.url));
+      res.writeHead(200,{'Content-Type':types[asset.split('.').at(-1)]??'application/octet-stream'});
+      return res.end(content);
     }
     if(req.method==='GET' && Object.hasOwn(files,path)){
       const filename=files[path];

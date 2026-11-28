@@ -1,6 +1,7 @@
 import {createLiveFlow} from './live.mjs';
 import {api as transportApi} from './transport.mjs';
 import {revealMessage} from './message-motion.mjs';
+import {appendRouterPhoto} from './router-photo.mjs';
 import {demoHome,hasHouseNumber,plans,routers,recommend,ceiling} from './domain.mjs';
 const get=id=>document.getElementById(id);
 const node=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;};
@@ -101,6 +102,7 @@ async function action(run,description){
  if(busy)return;
  const generation=++actionGeneration;
  actionController=new AbortController();
+ const signal=actionController.signal;
  busy=true;
  pendingReplies=[];
  const started=performance.now();
@@ -108,7 +110,7 @@ async function action(run,description){
  render();
  showActivity(true,label);
  scrollChat(true);
- try{await run();}catch(error){if(generation===actionGeneration&&error.name!=='AbortError')say(error.message||'Попробуйте ещё раз.','error');}
+ try{await run(signal);}catch(error){if(generation===actionGeneration&&error.name!=='AbortError')say(error.message||'Попробуйте ещё раз.','error');}
  finally{
   if(generation===actionGeneration){
    // Keep fast local updates legible and avoid a flashing activity indicator.
@@ -119,7 +121,6 @@ async function action(run,description){
    current().messages.push(...pendingReplies);
    pendingReplies=[];
    save();
-   const signal=actionController.signal;
    const replies=renderMessages(animateFrom);
    if(replies.length)showActivity(true,'Луч печатает');
    for(const [bubble,text] of replies){
@@ -149,7 +150,7 @@ function results(){
 }
 function needs(data){
  const s=current();s.needs=data;s.step='router';
- say('Какой у вас роутер? Можно указать модель или год покупки.');
+ say('Какая модель роутера? Пришлите фото наклейки с обратной стороны или введите модель. Если не знаете, так и напишите.');
 }
 function setRouter(id){
  const s=current();s.router=id;s.replace=false;results();
@@ -197,6 +198,10 @@ function renderHome(p,s){
  }
  if(s.step==='router'){
    for(const [id,r] of Object.entries(routers))p.append(button(r.name,()=>action(()=>setRouter(id))));
+   appendRouterPhoto(p,{node,button,action,say,onModel:model=>{
+     get('message').value=model;
+     say('На наклейке: '+model+'. Проверьте модель и отправьте сообщение.');
+   }});
  }
  if(s.step==='compare'||s.step==='home-form'){
    p.append(node('h3',s.step==='compare'?(textOnly?'Что подойдёт для дома':'Ваш вечер'):'Заявка на подключение'),node('p',s.address));

@@ -1,4 +1,5 @@
 import {plans,routers,findAddress,suggestAddresses,hasHouseNumber} from './domain.mjs';
+import {appendRouterPhoto} from './router-photo.mjs';
 export async function createLiveFlow({get,current,save,say,node,button,row,card,input,check,action,render,scrollChat}){
   const base=(window.LUCH_API_BASE||'').replace(/\/$/,'');
   let generation=0;
@@ -43,7 +44,8 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
         const legacyAddressPrompt=response.view.next==='addressConfirmed'&&last?.[1]==='Проверьте адрес в карточке и подтвердите точку подключения.';
         const legacyCoveragePrompt=s.live.view?.coverage==='check_required'&&response.view.coverage==='available'&&
           last?.[1]==='Адреса нет в учебной базе. Подготовил запрос на проверку технической возможности.';
-        if(last?.[0]==='bot'&&(legacyAddressPrompt||(!s.live.ticket&&legacyCoveragePrompt))){
+        const legacyRouterPrompt=response.view.next==='routerModel'&&last?.[1]==='Какая модель роутера? Если неизвестно, напишите «не знаю».';
+        if(last?.[0]==='bot'&&(legacyAddressPrompt||legacyRouterPrompt||(!s.live.ticket&&legacyCoveragePrompt))){
           last[1]=response.view.reply;
         }
         apply(response,{message:false});return;
@@ -276,7 +278,7 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
     }
     const labels={name:'Название компании или ИНН',people:'Человек дома',first:f.profile==='restaurant'?'Гостей в Wi-Fi в час пик':'Рабочих мест',second:f.profile==='restaurant'?'Касс и терминалов':'Одновременных отправок больших файлов',area:'Площадь, м²',zones:'Зоны помещения',routerModel:'Модель роутера или «не знаю»'};
     const numeric=['people','first','second','area'].includes(next);
-    const field=fieldControl(controls,next,labels[next]||next,f[next],numeric?'number':'text');
+    const field=fieldControl(controls,next,labels[next]||next,next==='routerModel'?(current().routerModelDraft??f[next]):f[next],numeric?'number':'text');
     field.enterKeyHint='go';
     field.onkeydown=event=>{
       if(event.key==='Enter'&&!event.isComposing){event.preventDefault();controls.querySelector('button.primary')?.click();}
@@ -286,7 +288,17 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
       const value=numeric?Number(field.value):field.value.trim();
       if(field.value==='')throw new Error('Заполните поле.');
       await update({[next]:value});
+      if(next==='routerModel'){delete current().routerModelDraft;save();}
     }),'primary'));
+    if(next==='routerModel'){
+      appendRouterPhoto(controls,{node,button,action,say,
+        beforePhoto:()=>{current().routerModelDraft=field.value;},
+        onModel:model=>{
+          current().routerModelDraft=model;
+          say('На наклейке: '+model+'. Проверьте модель и нажмите «Продолжить».');
+        }
+      });
+    }
     if(['area','zones'].includes(next)&&!config.visionConfigured)controls.append(node('small','Распознавание планировок ещё не настроено. Площадь и зоны можно указать вручную.'));
     if(['area','zones'].includes(next)&&config.visionConfigured){
       const [wrap,file]=input('Или загрузите планировку PNG/JPEG','','file');file.accept='image/png,image/jpeg';controls.append(wrap);
