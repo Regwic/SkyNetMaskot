@@ -2,6 +2,7 @@ const base=(window.LUCH_API_BASE||'').replace(/\/$/,'');
 const get=id=>document.getElementById(id);
 const login=get('login'),tokenInput=get('token'),controls=get('controls'),status=get('status'),tickets=get('tickets');
 const states={new:'Новая',in_progress:'В работе',completed:'Завершена'};
+const queueTitle='Все заявки · Арни';
 const refreshInterval=10_000;
 const dateFormat=new Intl.DateTimeFormat('ru',{dateStyle:'short',timeStyle:'short'});
 let session;
@@ -38,7 +39,7 @@ function signOut(message='',error=false){
   session=undefined;
  }
  login.hidden=false;controls.hidden=true;tickets.replaceChildren();
- document.title='Заявки оператору · Арни';
+ document.title=queueTitle;
  announce(message,error);
  tokenInput.focus();
 }
@@ -117,9 +118,9 @@ function renderTickets(active,list,externalDelivery){
   if(!nextIds.has(id)){card.remove();active.rows.delete(id);}
  }
  const incoming=list.filter(ticket=>ticket.status==='new').length;
- const count='Новые заявки: '+incoming+' · Всего в списке: '+list.length;
+ const count='Новые: '+incoming+' · Всего: '+list.length;
  if(get('counts').textContent!==count)get('counts').textContent=count;
- document.title=(incoming?'('+incoming+') ':'')+'Заявки оператору · Арни';
+ document.title=(incoming?'('+incoming+') ':'')+queueTitle;
 }
 
 async function loadTickets(active){
@@ -128,7 +129,7 @@ async function loadTickets(active){
   if(active!==session)return;
   renderTickets(active,result.tickets,result.externalDeliveryConfigured);
   login.hidden=true;controls.hidden=false;
-  announce(result.tickets.length?'Очередь обновляется автоматически.':'Новых заявок пока нет.');
+  announce(result.tickets.length?'Список обновляется автоматически.':'Заявок пока нет.');
  }catch(error){
   if(active!==session)return;
   if(error.status===401){signOut('Проверьте ключ оператора.',true);return;}
