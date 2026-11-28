@@ -99,6 +99,10 @@ export async function handler(req,res){
         const query=req.method==='GET'?requestUrl.searchParams.get('q'):(await body(req))?.query;
         return json(res,200,await addressSuggestions(query));
       }
+      if(path==='/api/requests'&&req.method==='GET'){
+        const service=await getService();
+        return json(res,200,await service.publicTickets());
+      }
       if(path.startsWith('/api/operator')){
         if(!operatorAuthorized(req))return json(res,401,{error:'Требуется ключ специалиста'});
         const service=await getService();

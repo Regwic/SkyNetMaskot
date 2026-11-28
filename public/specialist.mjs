@@ -1,10 +1,12 @@
 const base=(window.LUCH_API_BASE||'').replace(/\/$/,'');
 const get=id=>document.getElementById(id);
 const login=get('login'),tokenInput=get('token'),controls=get('controls'),status=get('status'),tickets=get('tickets');
+const operatorMode=new URLSearchParams(location.search).get('operator')==='1';
 const states={new:'Новая',in_progress:'В работе',completed:'Завершена'};
 const queueTitle='Все заявки · Арни';
 const refreshInterval=10_000;
 const dateFormat=new Intl.DateTimeFormat('ru',{dateStyle:'short',timeStyle:'short'});
+const dayFormat=new Intl.DateTimeFormat('ru',{dateStyle:'short',timeZone:'UTC'});
 let session;
 
 function element(tag,text,className){
@@ -20,10 +22,11 @@ function announce(message,error=false){
 }
 
 async function request(active,path,data){
- const response=await fetch(base+'/api/operator/'+path,{
+ const url=active.key?'/api/operator/'+path:'/api/requests';
+ const response=await fetch(base+url,{
   method:data?'POST':'GET',
   cache:'no-store',
-  headers:{Authorization:'Bearer '+active.key,...(data?{'Content-Type':'application/json'}:{})},
+  headers:{...(active.key?{Authorization:'Bearer '+active.key}:{}),...(data?{'Content-Type':'application/json'}:{})},
   body:data?JSON.stringify(data):undefined,
   signal:AbortSignal.any([active.controller.signal,AbortSignal.timeout(15_000)])
  });
@@ -49,11 +52,15 @@ function ticketCard(active,ticket,externalDelivery){
  const article=element('article',undefined,'ticket');
  article.dataset.status=ticket.status;
  const head=element('div',undefined,'ticket-head');
- head.append(element('h2',brief.subject),element('span',states[ticket.status],'badge'));
- const created=new Date(ticket.createdAt);
- const timestamp=element('time',Number.isNaN(created.getTime())?'':dateFormat.format(created));
- timestamp.dateTime=ticket.createdAt;
+ head.append(element('h2',active.key?brief.subject:ticket.subject),element('span',states[ticket.status],'badge'));
+ const datetime=active.key?ticket.createdAt:ticket.date;
+ const created=new Date(datetime);
+ const formatter=active.key?dateFormat:dayFormat;
+ const timestamp=element('time',Number.isNaN(created.getTime())?'':formatter.format(created));
+ timestamp.dateTime=datetime;
  const meta=element('small');meta.append(timestamp,' · ',ticket.id);
+ article.append(head,meta);
+ if(!active.key)return article;
  const facts=element('dl');
  function fact(label,value){
   if(value===null||value===undefined||value==='')return;
@@ -95,7 +102,7 @@ function ticketCard(active,ticket,externalDelivery){
    retry.type='button';retry.onclick=()=>update(active,{id:ticket.id,retry:true},retry);actions.append(retry);
   }
  }
- article.append(head,meta,facts,details,actions);
+ article.append(facts,details,actions);
  return article;
 }
 
@@ -107,7 +114,7 @@ function renderTickets(active,list,externalDelivery){
   let entry=active.rows.get(ticket.id);
   if(entry?.signature!==signature){
    const card=ticketCard(active,ticket,externalDelivery);
-   if(entry?.card.querySelector('details').open)card.querySelector('details').open=true;
+   if(entry?.card.querySelector('details')?.open)card.querySelector('details').open=true;
    entry?.card.remove();
    entry={signature,card};active.rows.set(ticket.id,entry);
   }
@@ -132,7 +139,7 @@ async function loadTickets(active){
   announce(result.tickets.length?'Список обновляется автоматически.':'Заявок пока нет.');
  }catch(error){
   if(active!==session)return;
-  if(error.status===401){signOut('Проверьте ключ оператора.',true);return;}
+  if(active.key&&error.status===401){signOut('Проверьте ключ оператора.',true);return;}
   announce('Не удалось обновить очередь. Повторю запрос автоматически.',true);
  }
 }
@@ -182,3 +189,13 @@ login.onsubmit=event=>{
 get('refresh').onclick=()=>refresh();
 get('logout').onclick=()=>signOut();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
+
+if(operatorMode){
+ login.hidden=false;
+ get('logout').hidden=false;
+ get('operator-mode').textContent='Открытый список';
+ get('operator-mode').href='/specialist.html';
+}else{
+ session={controller:new AbortController(),rows:new Map()};
+ refresh(session);
+}

@@ -7,6 +7,7 @@
 h1,h2,h3,p{margin:0}h1{font-size:clamp(1.8rem,5vw,2.5rem);letter-spacing:-.035em}
 h2{font-size:1.2rem}h3{font-size:1rem}.hint,small,dt{color:#506158}
 header{margin-bottom:20px}label{display:grid;gap:4px}
+.page-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px}
 button,input,select{min-height:44px;padding:8px 12px;font:inherit;color:inherit;border:1px solid #c2d1c3;border-radius:8px;background:#fff}
 button{cursor:pointer}button:disabled,select:disabled{opacity:.6;cursor:wait}
 .primary{color:white;background:#2d5d1c;border-color:#2d5d1c;font-weight:650}
@@ -29,11 +30,11 @@ details ul{margin:8px 0;padding-inline-start:20px}
 @media(max-width:500px){main{margin:20px auto;padding:0 14px}.ticket{padding:14px}}
 </style></head><body>
 <main>
-  <header><h1>Все заявки</h1><p class="hint">Заявки на подключение для дома и бизнеса.</p></header>
-  <form id="login" class="toolbar"><label>Ключ оператора<input type="password" id="token" required autocomplete="off"></label><button class="primary">Открыть очередь</button></form>
+  <header class="page-head"><div><h1>Все заявки</h1><p class="hint">Заявки на подключение для дома и бизнеса.</p></div><a id="operator-mode" href="?operator=1">Режим менеджера</a></header>
+  <form id="login" class="toolbar" hidden><label>Ключ оператора<input type="password" id="token" required autocomplete="off"></label><button class="primary">Открыть очередь</button></form>
   <div id="controls" class="toolbar" hidden>
     <strong id="counts"></strong>
-    <div class="toolbar actions"><button type="button" id="refresh">Обновить</button><button type="button" id="logout">Выйти</button></div>
+    <div class="toolbar actions"><button type="button" id="refresh">Обновить</button><button type="button" id="logout" hidden>Выйти</button></div>
   </div>
   <p id="status" role="status"></p>
   <section id="tickets" aria-label="Входящие заявки"></section>
