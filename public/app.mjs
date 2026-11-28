@@ -394,10 +394,13 @@ function render(previousApplication=applicationScroll()){
      tariff.append(node('h3',draft.record.plan.name));
      tariffMetrics(tariff,draft.record.plan,{node,row});
    }
-   const next=row(application,'application-section');
    const name=draft.record.router?.name??draft.record.name;
-   if(name)next.append(node('p',name));
-   next.append(button('Начать заново',reset));
+   if(name){
+     const details=row(application,'application-section');
+     details.append(node('h3',mode==='home'?'Роутер':'Компания'),node('p',name));
+   }
+   const footer=row(application,'application-section application-receipt-footer');
+   footer.append(button('Начать заново',reset,'primary'));
  }
  else if(liveFlow&&s.live)liveFlow.renderPanel(p);
  else if(mode==='home')renderHome(p,s);else renderBusiness(p,s);

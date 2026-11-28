@@ -25,10 +25,9 @@ export function tariffMetrics(parent,plan,{node,row}){
   const metrics=row(parent,'tariff-metrics');
   const speed=row(metrics,'tariff-speed'),price=row(metrics,'tariff-price');
   speed.append(node('strong',String(plan.speed)),node('span','Мбит/с'));
-  price.append(node('strong',plan.price+' ₽'),node('span','в месяц'));
+  price.append(node('strong',String(plan.price)),node('span','₽/мес.'));
   if(plan.months){
-    price.append(node('span','первые '+plan.months+' мес.'));
-    const renewal=node('p','Далее '+plan.after+' ₽ в месяц');
+    const renewal=node('p','Первые '+plan.months+' мес., далее '+plan.after+' ₽/мес.');
     renewal.className='tariff-renewal';metrics.append(renewal);
   }
 }
@@ -48,7 +47,7 @@ export function tariffOptions(parent,offers,router,{node,row,button,choose}){
     tariffMetrics(option,offer,{node,row});
     const limit=ceiling(offer,router);
     const details=node('ul');details.className='tariff-details';
-    const internet=node('li','Домашний интернет');
+    const internet=node('li','Интернет '+offer.speed+' Мбит/с');
     internet.className='tariff-internet';
     const equipment=node('li',limit===null?'Скорость по кабелю уточним по модели роутера.':
       limit<offer.speed?'С вашим роутером — до '+limit+' Мбит/с по кабелю.':'Роутер поддерживает скорость тарифа по кабелю.');
@@ -473,8 +472,8 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
         const details=applicationSection(application,'Детали заявки');
         const summary=node('p',ticket.summary);summary.className='application-summary';details.append(summary);
       }
-      const footer=applicationSection(application);
-      footer.append(button('Новый подбор',()=>action(async()=>{delete current().live;await ensure(state.mode);render();})));
+      const footer=row(application,'application-section application-receipt-footer');
+      footer.append(button('Новый подбор',()=>action(async()=>{delete current().live;await ensure(state.mode);render();}),'primary'));
       return;
     }
     if(v.next==='plan'||(v.ready&&current().editingPlan)){

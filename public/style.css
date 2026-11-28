@@ -226,29 +226,35 @@ button:disabled,input:disabled,select:disabled{opacity:.6;cursor:wait}
 .application-reference strong{font-size:.8125rem;font-variant-numeric:tabular-nums;word-break:break-word}
 .application .application-summary{margin:0;white-space:pre-wrap;color:var(--chat-muted);font-size:.9375rem}
 
-.tariff-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,244px),1fr));gap:12px}
-.tariff-offer{display:flex;flex-direction:column;gap:14px;min-width:0;padding:16px;container-type:inline-size;color:#182a20;color-scheme:light;background:#fff;border:1px solid #dce8d9;border-radius:16px;box-shadow:0 6px 20px #142a2430}
+@font-face{font-family:'Roboto Condensed';src:url('/skynet-assets/fonts/RobotoCondensed.ttf') format('truetype');font-style:normal;font-weight:100 900;font-display:swap}
+.tariff-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px}
+.tariff-offer{display:flex;flex-direction:column;gap:14px;min-width:0;padding:16px;container-type:inline-size;color:#182a20;color-scheme:light;background:#fff;border:1px solid #dce8d9;border-radius:14px;box-shadow:0 6px 20px #142a2430}
 .tariff-heading,.application-tariff-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
-.tariff-heading{padding-bottom:12px;border-bottom:1px solid #e1e9de}
-.tariff-heading h3{margin:0;color:#2f591e;font-size:1.15rem;line-height:1.2;letter-spacing:-.025em}
-.tariff-promo{padding:4px 10px;border-radius:999px;background:#dbf1c5;color:#295219;font-size:.75rem;font-weight:750}
-.tariff-metrics{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;column-gap:10px;row-gap:8px}
-.tariff-metrics strong{display:block;font-size:clamp(1.55rem,11cqi,2.4rem);font-weight:800;line-height:1;letter-spacing:-.055em;font-variant-numeric:tabular-nums}
-.tariff-metrics span{display:block;margin-top:5px;font-size:.75rem;line-height:1.3}
-.tariff-speed{padding:11px 12px;border-radius:10px;color:#24491a;background:#e6f4d6}
-.tariff-price{text-align:right;color:#182a20}
-.tariff-price span{color:#4c6057}
-.tariff-price span + span{margin-top:2px}
-.panel .tariff-renewal{grid-column:1/-1;margin:0;padding:7px 10px;border-radius:8px;background:#f0f6eb;color:#375331;font-size:.8125rem;font-weight:550;text-align:right}
-.tariff-details{display:grid;gap:9px;margin:0 0 auto;padding:0;list-style:none;font-size:.875rem;line-height:1.4;color:#364d40}
-.tariff-details li{display:grid;grid-template-columns:22px 1fr;align-items:center;gap:9px}
-.tariff-details li::before{content:"";width:22px;height:22px;border-radius:5px;background:#edf5e8 url("/skynet-assets/25-inet_100.svg") center / 15px auto no-repeat}
-.tariff-details .tariff-router::before{background-image:url("/skynet-assets/oborudovanie-01.svg")}
+.tariff-heading{min-height:40px;padding-bottom:12px;border-bottom:1px solid #cbd7c8}
+.tariff-heading h3{margin:0;color:#467b15;font:650 clamp(1.35rem,8cqi,1.85rem)/1.1 'Roboto Condensed',sans-serif}
+.tariff-promo{margin-inline-start:auto;padding:5px 11px 5px 17px;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,8px 50%);background:#62b72a;color:#142b0b;font-size:.8125rem;font-weight:750}
+.tariff-metrics{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;font-family:'Roboto Condensed',sans-serif}
+.tariff-speed,.tariff-price{display:flex;align-items:baseline;gap:5px}
+.tariff-metrics strong{font-size:clamp(1.9rem,12cqi,3.3rem);font-weight:650;line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.tariff-metrics span{white-space:nowrap;font-size:clamp(.78rem,4cqi,1.05rem);line-height:1.2}
+.tariff-speed{padding:9px 10px;background:#398316;color:#fff}
+.tariff-price{justify-content:flex-end;color:#182a20;text-align:right}
+.tariff-price strong{font-weight:500}
+.panel .tariff-renewal{grid-column:1/-1;margin:0;padding:6px 8px;border-radius:5px;background:#f0f6eb;color:#375331;font:550 .8125rem/1.35 system-ui,sans-serif}
+@container (max-width:280px){
+ .tariff-speed,.tariff-price{flex-direction:column;align-items:flex-start;gap:1px}
+ .tariff-price{align-items:flex-end}
+}
+.tariff-details{display:grid;gap:10px;margin:0 0 auto;padding:0;list-style:none;font-size:.875rem;line-height:1.4;color:#364d40}
+.tariff-details li{display:grid;grid-template-columns:28px 1fr;align-items:center;gap:9px}
+.tariff-details li::before{content:"";width:22px;height:22px;margin:auto;background:#549923;mask:url('/skynet-assets/25-inet_100.svg') center / contain no-repeat}
+.tariff-details .tariff-router::before{background:#1475ad;mask-image:url('/skynet-assets/oborudovanie-01.svg')}
+.tariff-internet{font-weight:650;color:#182a20}
 .tariff-offer .primary{width:100%;background:#2f641e;border-color:#2f641e;color:#fff}
 .tariff-offer .primary:hover{background:#244e17;border-color:#244e17}
 
-.application:is(.application-review,.application-receipt) .application-head{background:radial-gradient(ellipse at 100% 0%,#417347 0%,transparent 68%),linear-gradient(114deg,#183a2b,#235b37);color:#fff}
-.application:is(.application-review,.application-receipt) .application-context,.application:is(.application-review,.application-receipt) .application-head p{color:#e0efdd}
+.application-review .application-head{background:radial-gradient(ellipse at 100% 0%,#417347 0%,transparent 68%),linear-gradient(114deg,#183a2b,#235b37);color:#fff}
+.application-review .application-context,.application-review .application-head p{color:#e0efdd}
 .application:is(.application-review,.application-receipt) .application-head h2{font-size:clamp(1.5rem,5.8cqi,2.1rem)}
 .application:is(.application-review,.application-receipt) .application-status{color:#24491a}
 .application .application-tariff-heading h3{margin:0;font-size:1.15rem;letter-spacing:-.025em}
@@ -259,4 +265,10 @@ button:disabled,input:disabled,select:disabled{opacity:.6;cursor:wait}
 .application .application-equipment .card{padding:13px;border-radius:12px}
 .application .application-equipment .card:has(.application-option[aria-pressed=true]){box-shadow:inset 0 0 0 1px #a4c68f}
 .panel .application-contact-fields input{background:#f8faf8}
-.application-receipt .application-reference{border:1px dashed #bad0b9}
+.application-receipt .application-head{border-top:5px solid #62b72a;background:#edf7e5}
+.application-receipt .application-head h2{display:flex;align-items:center;gap:10px;color:#24491a}
+.application-receipt .application-head h2::before{content:"";flex:none;width:1.05em;height:1.05em;background:#4b8b21;clip-path:polygon(10% 49%,22% 37%,42% 57%,79% 19%,91% 31%,42% 81%)}
+.application-receipt .application-reference{display:grid;gap:4px;padding:12px 14px;border:1px dashed #a9c49f;background:#f8fbf5}
+.application-receipt .application-reference strong{font-size:1rem;color:#24491a;word-break:normal}
+.application-receipt .application-section h3{color:#2f591e}
+.application-receipt-footer{background:#f4f8f1}
