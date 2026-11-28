@@ -1,5 +1,5 @@
 import {createLiveFlow} from './live.mjs';
-import {api} from './transport.mjs';
+import {api as transportApi} from './transport.mjs';
 import {addresses,findAddress,plans,routers,recommend,ceiling} from './domain.mjs';
 const get=id=>document.getElementById(id);
 const node=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;};
@@ -10,9 +10,16 @@ try{states=JSON.parse(localStorage.getItem('luch-v1'));}catch{}
 states??={home:fresh('home'),business:fresh('business')};
 const textOnly=new URLSearchParams(location.search).get('compare')==='text';
 let mode='home',busy=false;
+let actionGeneration=0,actionController;
 let liveFlow=null;
 const current=()=>states[mode];
 const save=()=>localStorage.setItem('luch-v1',JSON.stringify(states));
+async function api(path,data){
+ const generation=actionGeneration;
+ const result=await transportApi(path,data,{signal:actionController?.signal});
+ if(generation!==actionGeneration)throw new DOMException('Диалог очищен','AbortError');
+ return result;
+}
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let pendingReplies=[];
 let renderedMode;
@@ -77,6 +84,8 @@ function check(label,value){const [wrap,field]=input(label,'','checkbox');wrap.c
 
 async function action(run,description){
  if(busy)return;
+ const generation=++actionGeneration;
+ actionController=new AbortController();
  busy=true;
  pendingReplies=[];
  const started=performance.now();
@@ -84,17 +93,20 @@ async function action(run,description){
  render();
  showActivity(true,label);
  scrollChat(true);
- try{await run();}catch(error){say(error.message||'Попробуйте ещё раз.','error');}
+ try{await run();}catch(error){if(generation===actionGeneration&&error.name!=='AbortError')say(error.message||'Попробуйте ещё раз.','error');}
  finally{
+  if(generation===actionGeneration){
    // Keep fast local updates legible and avoid a flashing activity indicator.
    const remaining=420-(performance.now()-started);
    if(remaining>0)await new Promise(resolve=>setTimeout(resolve,remaining));
+   if(generation!==actionGeneration)return;
    current().messages.push(...pendingReplies);
    pendingReplies=[];
-   busy=false;
+   busy=false;actionController=undefined;
    save();
    render();
    scrollChat(true);
+  }
  }
 }
 function address(text){
@@ -118,7 +130,15 @@ function setRouter(id){
  const s=current();s.router=id;s.replace=false;results();
  say(id==='unknown'?'Модель нужно уточнить. Её обычно пишут на наклейке снизу. Пока покажу варианты с отметкой о проверке.':'Сравним, что изменится, если оставить ваш роутер или выбрать замену.');
 }
-function reset(){states[mode]=fresh(mode);renderedMode=undefined;save();render();scrollChat(true);}
+function reset(){
+ actionGeneration++;
+ actionController?.abort();actionController=undefined;
+ liveFlow?.cancel();
+ busy=false;pendingReplies=[];
+ states[mode]=fresh(mode);renderedMode=undefined;panelSignature='';get('message').value='';
+ save();render();scrollChat(true);
+ if(liveFlow)return action(()=>liveFlow.ensure(mode),'Начинаю новый диалог');
+}
 async function draft(data){
  const s=current();s.draft=await api('draft',data);s.step='done';
  say(data.kind==='coverage'?'Запрос на проверку сохранён.':'Черновик заявки сохранён.');
@@ -129,7 +149,7 @@ async function submit(text){
  if(s.step==='address')return address(text);
  if(s.step==='needs'){
    const people=Number(text.match(/\b\d{1,2}\b/)?.[0])||({один:1,одна:1,двое:2,трое:3,четверо:4}[text.toLowerCase().split(/\s/)[0]])||1;
-   const parsed=await api('interpret',{text}).catch(()=>({}));
+   const parsed=await api('interpret',{text}).catch(error=>{if(error.name==='AbortError')throw error;return {};});
    return needs({people:Math.min(30,people),calls:/звон|созвон/i.test(text),video:/4k|4к|uhd/i.test(text),games:/скач|тяж[её]л.*игр/i.test(text),...parsed});
  }
  if(s.step==='router')return setRouter(/841/i.test(text)?'old':/wr3000/i.test(text)?'new':'unknown');
@@ -227,6 +247,7 @@ function renderBusiness(p,s){
      return action(async()=>{
      if(!['image/png','image/jpeg'].includes(upload.type)||upload.size>5_000_000)throw new Error('Выберите PNG или JPEG размером до 5 МБ.');
      const image=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(upload);});
+     if(s!==current())return;
      const result=await api('plan',{image});
      if(result.manual||(!result.area&&!result.zones?.length)){say('Укажите площадь и зоны вручную.');return;}
      s.area=result.area??s.area;s.zones=result.zones?.join(', ')||s.zones;
@@ -281,6 +302,7 @@ for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{
  if(liveFlow)return action(()=>liveFlow.ensure(mode),'Восстанавливаю диалог');
  render();scrollChat(true);
 };
+get('clear-chat').onclick=reset;
 get('chat-form').onsubmit=event=>{event.preventDefault();const input=get('message'),text=input.value.trim();if(!text)return;input.value='';action(()=>submit(text));};
 render();
 
@@ -288,7 +310,7 @@ async function initializeLive(){
  liveFlow=await createLiveFlow({get,current,save,say,node,button,row,card,input,check,action,render,scrollChat});
  const notice=node('small',liveFlow?(liveFlow.config.llmConfigured?'Yandex AI Studio настроен':'Сервер подключён · DeepSeek ожидает настройки'):'Учебный режим · сервер DeepSeek ещё не подключён');
  notice.className='connection-status';
- document.querySelector('.mode-tabs').after(notice);
+ document.querySelector('.chat-header').after(notice);
  if(liveFlow)await action(()=>liveFlow.ensure(mode),'Открываю диалог');
 }
 initializeLive().catch(error=>{say(error.message,'error');render();});

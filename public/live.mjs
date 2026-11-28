@@ -1,15 +1,29 @@
 import {plans,routers} from './domain.mjs';
 export async function createLiveFlow({get,current,save,say,node,button,row,card,input,check,action,render,scrollChat}){
   const base=(window.LUCH_API_BASE||'').replace(/\/$/,'');
+  let generation=0;
+  const controllers=new Set();
+  function cancel(){generation++;for(const controller of controllers)controller.abort();controllers.clear();}
   async function request(path,data){
-    let response;
+    const started=generation,controller=new AbortController();controllers.add(controller);
     try{
-      response=await fetch(base+'/api/'+path,{method:data===undefined?'GET':'POST',headers:data===undefined?{}:{'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data),signal:AbortSignal.timeout(45000)});
-    }catch{throw new Error('Сервер временно недоступен. Данные сохранены в диалоге, повторите действие.');}
-    let result;
-    try{result=await response.json();}catch{throw new Error('Некорректный ответ сервера');}
-    if(!response.ok){const error=new Error(result.error||'Не удалось выполнить запрос');error.status=response.status;throw error;}
-    return result;
+      let response;
+      try{
+        response=await fetch(base+'/api/'+path,{method:data===undefined?'GET':'POST',headers:data===undefined?{}:{'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data),signal:AbortSignal.any([controller.signal,AbortSignal.timeout(45000)])});
+      }catch(error){
+        if(controller.signal.aborted||started!==generation)throw new DOMException('Диалог очищен','AbortError');
+        throw new Error('Сервер временно недоступен. Данные сохранены в диалоге, повторите действие.');
+      }
+      if(started!==generation)throw new DOMException('Диалог очищен','AbortError');
+      let result;
+      try{result=await response.json();}catch(error){
+        if(started!==generation)throw new DOMException('Диалог очищен','AbortError');
+        throw new Error('Некорректный ответ сервера');
+      }
+      if(started!==generation)throw new DOMException('Диалог очищен','AbortError');
+      if(!response.ok){const error=new Error(result.error||'Не удалось выполнить запрос');error.status=response.status;throw error;}
+      return result;
+    }finally{controllers.delete(controller);}
   }
   let config;
   try{config=await request('config');if(!config.backend)return null;}catch{return null;}
@@ -136,6 +150,7 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
         return action(async()=>{
           if(upload.size>2_500_000||!['image/png','image/jpeg'].includes(upload.type))throw new Error('Выберите PNG/JPEG до 2,5 МБ.');
           const image=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(upload);});
+          if(state!==current().live)return;
           const result=await request('vision',{...credentials(),image});
           current().planSuggestion=result;save();say('Проверьте распознанные площадь и зоны в карточке.');
         },'Читаю планировку');
@@ -147,5 +162,5 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
       }
     }
   }
-  return {config,ensure,submit,renderPanel};
+  return {config,ensure,submit,renderPanel,cancel};
 }
