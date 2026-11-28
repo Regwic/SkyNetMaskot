@@ -1,7 +1,7 @@
 import {createLiveFlow} from './live.mjs';
 import {api as transportApi} from './transport.mjs';
 import {revealMessage} from './message-motion.mjs';
-import {addresses,findAddress,plans,routers,recommend,ceiling} from './domain.mjs';
+import {findAddress,plans,routers,recommend,ceiling} from './domain.mjs';
 const get=id=>document.getElementById(id);
 const node=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;};
 const start={home:'Где подключаем интернет? Напишите улицу и номер дома.',business:'Напишите ИНН компании, и я помогу собрать бриф на подключение.'};
@@ -179,10 +179,6 @@ async function submit(text){
  say('Воспользуйтесь действиями в карточке ниже.');
 }
 function renderHome(p,s){
- if(s.step==='address'){
-   const r=row(p,'choices');
-   for(const a of addresses)r.append(button(a.name,()=>action(()=>{say(a.name,'user');address(a.name); })));
- }
  if(s.step==='coverage'){
    p.append(button('Сохранить запрос',()=>action(()=>draft({kind:'coverage',address:s.address})),'primary'),button('Уточнить адрес',reset));
  }

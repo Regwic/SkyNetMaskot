@@ -19,6 +19,7 @@ function viewportChanged(){
  const height=viewport?.height??innerHeight;
  const root=document.documentElement.style;
  root.setProperty('--luch-page-height',innerHeight+'px');
+ root.setProperty('--luch-page-width',document.documentElement.clientWidth+'px');
  root.setProperty('--luch-viewport-height',height+'px');
  root.setProperty('--luch-viewport-width',(viewport?.width??innerWidth)+'px');
  root.setProperty('--luch-viewport-top',(viewport?.offsetTop??0)+'px');

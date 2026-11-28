@@ -160,12 +160,6 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
       if(field.value==='')throw new Error('Заполните поле.');
       await update({[next]:value});
     }),'primary'));
-    if(next==='address'){
-      const disclosure=node('details');disclosure.className='address-examples';
-      disclosure.append(node('summary','Примеры учебных адресов'));controls.append(disclosure);
-      const examples=row(disclosure,'choices');
-      for(const address of ['ул. Репищева, 20','пр. Медиков, 3','ул. Профессора Попова, 5'])examples.append(button(address,()=>action(()=>update({address}))));
-    }
     if(['area','zones'].includes(next)&&!config.visionConfigured)controls.append(node('small','Распознавание планировок ещё не настроено. Площадь и зоны можно указать вручную.'));
     if(['area','zones'].includes(next)&&config.visionConfigured){
       const [wrap,file]=input('Или загрузите планировку PNG/JPEG','','file');file.accept='image/png,image/jpeg';controls.append(wrap);
