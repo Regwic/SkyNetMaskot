@@ -1,4 +1,4 @@
-import {plans,routers,ceiling,findAddress,suggestAddresses,hasHouseNumber} from './domain.mjs';
+import {plans,routers,ceiling,findAddress,suggestAddresses,hasHouseNumber,homeGreeting} from './domain.mjs';
 import {lookupRouter,assessRouter} from './router-check.mjs';
 import {appendRouterPhoto} from './router-photo.mjs';
 export async function createLiveFlow({get,current,save,say,node,button,row,card,input,check,action,render,scrollChat}){
@@ -53,7 +53,8 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
       }
       catch(error){if(error.status!==404)throw error;}
     }
-    const result=await request('session',{mode});s.live=result;s.messages=[['bot',result.view.reply]];save();
+    const result=await request('session',{mode});
+    s.live=result;s.messages=[['bot',mode==='home'?homeGreeting:result.view.reply]];save();
   }
   function selectionReply(fields){
     const f={...current().live.fields,...fields};

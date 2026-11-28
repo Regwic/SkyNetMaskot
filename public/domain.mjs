@@ -1,3 +1,5 @@
+export const homeGreeting = 'Привет! Я помогу тебе подобрать тариф. Начнём?\n\nДля начала напиши улицу и номер дома.';
+
 export const plans = {
   basic: {name:'Базовый', speed:100, price:700},
   promo: {name:'Старт 100', speed:100, price:325, months:3, after:700},

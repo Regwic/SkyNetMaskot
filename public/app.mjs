@@ -3,15 +3,20 @@ import {api as transportApi} from './transport.mjs';
 import {revealMessage} from './message-motion.mjs';
 import {appendRouterPhoto} from './router-photo.mjs';
 import {lookupRouter,assessRouter} from './router-check.mjs';
-import {demoHome,hasHouseNumber,plans,routers,recommend,ceiling} from './domain.mjs';
+import {demoHome,hasHouseNumber,plans,routers,recommend,ceiling,homeGreeting} from './domain.mjs';
 const get=id=>document.getElementById(id);
 const node=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;};
-const start={home:'Где подключаем интернет? Напишите улицу и номер дома.',business:'Напишите ИНН компании, и я помогу собрать бриф на подключение.'};
+const start={home:homeGreeting,business:'Напишите ИНН компании, и я помогу собрать бриф на подключение.'};
 const homeNeedsPrompt='Сколько вас дома? Бывают параллельные видеозвонки, 4K или загрузки больших игр?';
 const fresh=mode=>({step:mode==='home'?'address':'inn',messages:[['bot',start[mode]]]});
 let states;
 try{states=JSON.parse(localStorage.getItem('luch-v1'));}catch{}
 states??={home:fresh('home'),business:fresh('business')};
+const firstHomeMessage=states.home.messages[0];
+if(firstHomeMessage?.[0]==='bot'&&[
+ 'Где подключаем интернет? Напишите улицу и номер дома.',
+ 'Укажите фактический адрес подключения: улицу, дом и при необходимости корпус.'
+].includes(firstHomeMessage[1]))firstHomeMessage[1]=homeGreeting;
 if(states.home.step==='coverage'){
  const home=states.home;
  home.step='needs';
