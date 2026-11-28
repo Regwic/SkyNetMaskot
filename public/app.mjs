@@ -1,4 +1,4 @@
-import {applicationCard,createLiveFlow,tariffOptions} from './live.mjs';
+import {applicationCard,createLiveFlow,tariffMetrics,tariffOptions} from './live.mjs';
 import {api as transportApi} from './transport.mjs';
 import {revealMessage} from './message-motion.mjs';
 import {appendRouterPhoto} from './router-photo.mjs';
@@ -274,7 +274,7 @@ function renderHome(p,s){
    }});
  }
  if(s.step==='choose-plan'){
-   tariffOptions(p,s.offers.map(id=>({id,...plans[id]})),lookupRouter(s.routerModel,s.router),{node,row,card,button,choose:id=>action(()=>{
+   tariffOptions(p,s.offers.map(id=>({id,...plans[id]})),lookupRouter(s.routerModel,s.router),{node,row,button,choose:id=>action(()=>{
      s.plan=id;s.step='compare';say('Выбираю тариф «'+plans[id].name+'»','user');
    },'Собираю карточку заявки')});
  }
@@ -282,8 +282,10 @@ function renderHome(p,s){
    const application=applicationCard(p,node,{key:s.step,title:s.step==='compare'?'Что подойдёт для дома':'Заявка на подключение',category:'Домашний интернет',address:s.address});
    p=row(application,'application-section');
    const plan=plans[s.plan];
-   p.append(button('Изменить тариф',()=>{s.step='choose-plan';save();render();scrollChat(true);}));
-   p.append(node('p',plan.price+' ₽/мес.'+(plan.months?' первые '+plan.months+' мес., затем '+plan.after+' ₽/мес.':'')+' · учебные условия'));
+   const heading=row(p,'application-tariff-heading');
+   heading.append(node('h3',plan.name),button('Изменить тариф',()=>{s.step='choose-plan';save();render();scrollChat(true);}));
+   tariffMetrics(p,plan,{node,row});
+   p.append(node('small','Тарифы и доступность показаны в режиме демонстрации.'));
    if(s.step==='compare'&&!textOnly){
      const options=row(p,'choices');
      for(const [key,label] of [['calls','Созвоны'],['video','4K'],['games','Большие игры']]){
@@ -385,7 +387,17 @@ function render(previousApplication=applicationScroll()){
    const draft=s.draft;
    const application=applicationCard(p,node,{key:mode+'-draft',title:'Черновик сохранён',category:mode==='home'?'Домашний интернет':'Интернет для бизнеса',address:draft.record.address});
    const details=row(application,'application-section');
-   details.append(node('p','Номер '+draft.id),node('p',[draft.record.plan?.name,draft.record.router?.name,draft.record.name].filter(Boolean).join(' · ')),button('Начать заново',reset));
+   const reference=row(details,'application-reference');
+   reference.append(node('span','Номер черновика'),node('strong',draft.id));
+   if(draft.record.plan){
+     const tariff=row(application,'application-section');
+     tariff.append(node('h3',draft.record.plan.name));
+     tariffMetrics(tariff,draft.record.plan,{node,row});
+   }
+   const next=row(application,'application-section');
+   const name=draft.record.router?.name??draft.record.name;
+   if(name)next.append(node('p',name));
+   next.append(button('Начать заново',reset));
  }
  else if(liveFlow&&s.live)liveFlow.renderPanel(p);
  else if(mode==='home')renderHome(p,s);else renderBusiness(p,s);

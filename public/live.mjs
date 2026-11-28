@@ -5,6 +5,8 @@ import {appendRouterPhoto} from './router-photo.mjs';
 export function applicationCard(parent,node,{key,title,category,address,status}){
   const article=node('article'),header=node('header');
   article.className='application';article.dataset.application=key;
+  if(key.endsWith('-review')||key==='compare'||key==='home-form')article.className+=' application-review';
+  if(key.endsWith('-done')||key.endsWith('-draft'))article.className+=' application-receipt';
   header.className='application-head';
   const context=node('div'),label=node('span',category);
   context.className='application-context';context.append(label);
@@ -19,15 +21,39 @@ export function applicationCard(parent,node,{key,title,category,address,status})
   return article;
 }
 
-export function tariffOptions(parent,offers,router,{node,row,card,button,choose}){
-  const list=row(parent,'cards');
+export function tariffMetrics(parent,plan,{node,row}){
+  const metrics=row(parent,'tariff-metrics');
+  const speed=row(metrics,'tariff-speed'),price=row(metrics,'tariff-price');
+  speed.append(node('strong',String(plan.speed)),node('span','Мбит/с'));
+  price.append(node('strong',plan.price+' ₽'),node('span','в месяц'));
+  if(plan.months){
+    price.append(node('span','первые '+plan.months+' мес.'));
+    const renewal=node('p','Далее '+plan.after+' ₽ в месяц');
+    renewal.className='tariff-renewal';metrics.append(renewal);
+  }
+}
+
+export function tariffOptions(parent,offers,router,{node,row,button,choose}){
+  const list=row(parent,'tariff-list');
   list.setAttribute('role','group');
   list.setAttribute('aria-label','Выбор тарифа');
   for(const offer of offers){
+    const option=node('article');
+    option.className='tariff-offer';
+    const header=row(option,'tariff-heading');
+    header.append(node('h3',offer.name));
+    if(offer.months){
+      const promo=node('span','Акция');promo.className='tariff-promo';header.append(promo);
+    }
+    tariffMetrics(option,offer,{node,row});
     const limit=ceiling(offer,router);
-    const price=offer.price+' ₽/мес.'+(offer.months?' первые '+offer.months+' мес., затем '+offer.after+' ₽/мес.':'');
-    const option=card(offer.name,node('p',offer.speed+' Мбит/с · '+price));
-    if(limit!==null&&limit<offer.speed)option.append(node('p','С вашим роутером — до '+limit+' Мбит/с по кабелю.'));
+    const details=node('ul');details.className='tariff-details';
+    const internet=node('li','Домашний интернет');
+    internet.className='tariff-internet';
+    const equipment=node('li',limit===null?'Скорость по кабелю уточним по модели роутера.':
+      limit<offer.speed?'С вашим роутером — до '+limit+' Мбит/с по кабелю.':'Роутер поддерживает скорость тарифа по кабелю.');
+    equipment.className='tariff-router';
+    details.append(internet,equipment);option.append(details);
     option.append(button('Выбрать '+offer.name,()=>choose(offer.id),'primary'));
     list.append(option);
   }
@@ -325,15 +351,12 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
       category:state.mode==='business'?'Интернет для бизнеса':'Домашний интернет',address:f.address});
     if(state.mode==='home'&&v.offers.length){
       const plan=v.selectedPlan;
-      const tariff=applicationSection(application,'Тариф');
-      const overview=row(tariff,'application-plan');
-      const speed=row(overview,'application-metric'),price=row(overview,'application-metric');
-      speed.append(node('span',plan.name),node('strong',plan.speed+' Мбит/с'));
-      price.append(node('span',plan.months?'Первые '+plan.months+' мес.':'В месяц'),node('strong',plan.price+' ₽'));
-      if(plan.months)tariff.append(node('p','Затем '+plan.after+' ₽ в месяц'));
-      tariff.append(button('Изменить тариф',()=>{
+      const tariff=applicationSection(application);
+      const heading=row(tariff,'application-tariff-heading');
+      heading.append(node('h3',plan.name),button('Изменить тариф',()=>{
         current().editingPlan=true;render();scrollChat(true);
       }));
+      tariffMetrics(tariff,plan,{node,row});
       tariff.append(node('small','Тарифы и доступность показаны в режиме демонстрации.'));
       const assessment=v.routerCheck??assessRouter(plan,lookupRouter(f.routerModel,f.router),[]);
       const equipment=applicationSection(application,'Роутер');
@@ -436,10 +459,16 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
       reference.append(node('span','Номер заявки'),node('strong',ticket.id));
       if(ticket.brief.plan){
         const plan=ticket.brief.plan;
-        receipt.append(node('p',plan.name+' · '+plan.speed+' Мбит/с'));
+        const tariff=applicationSection(application,plan.name);
+        tariffMetrics(tariff,plan,{node,row});
       }
       const name=ticket.brief.company?.name??ticket.brief.equipment?.name;
-      if(name)receipt.append(node('p',name));
+      if(name){
+        const details=applicationSection(application,ticket.brief.company?'Компания':'Роутер');
+        details.append(node('p',name));
+        const limit=ticket.brief.equipment?.cableCeiling;
+        if(limit!=null)details.append(node('small','До '+limit+' Мбит/с по кабелю'));
+      }
       if(ticket.summary){
         const details=applicationSection(application,'Детали заявки');
         const summary=node('p',ticket.summary);summary.className='application-summary';details.append(summary);
@@ -450,7 +479,7 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
     }
     if(v.next==='plan'||(v.ready&&current().editingPlan)){
       p.dataset.step='plan';
-      tariffOptions(p,v.offers,lookupRouter(f.routerModel,f.router),{node,row,card,button,choose:id=>action(async()=>{
+      tariffOptions(p,v.offers,lookupRouter(f.routerModel,f.router),{node,row,button,choose:id=>action(async()=>{
         await update({plan:id});delete current().editingPlan;
       },'Собираю карточку заявки')});
       if(v.ready)p.append(button('Вернуться к заявке',()=>{
