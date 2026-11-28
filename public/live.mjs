@@ -112,7 +112,7 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
         const option=button(value,()=>select(value));
         option.id='address-option-'+index;option.tabIndex=-1;
         option.setAttribute('role','option');option.setAttribute('aria-selected','false');
-        option.onpointerdown=event=>{if(event.pointerType==='mouse')event.preventDefault();};
+        option.onpointerdown=event=>event.preventDefault();
         list.append(option);
       });
       if(values.length){

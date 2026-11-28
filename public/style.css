@@ -156,3 +156,11 @@ button:disabled,input:disabled,select:disabled{opacity:.6;cursor:wait}
  .with-docked-input .chat-log{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
  .with-docked-input .panel{flex:none;margin-top:12px}
 }
+
+/* The embedded chat fits the available space above the mobile keyboard. */
+.luch-keyboard,.luch-keyboard body{height:100%;overflow:hidden;padding:0}
+.luch-keyboard .hero,.luch-keyboard .wrap{height:100%;min-height:0}
+.luch-keyboard .wrap{display:block;padding:0}
+.luch-keyboard .l,.luch-keyboard .chat-header{display:none}
+.luch-keyboard .chat{height:100%;min-height:0;max-height:none;padding:12px max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left));border:0;border-radius:0;box-shadow:none}
+@media(max-height:240px){.luch-keyboard .chat-scroll.with-docked-input{overflow-y:auto}}
