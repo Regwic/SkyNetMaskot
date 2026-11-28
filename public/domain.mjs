@@ -1,4 +1,18 @@
 export const homeGreeting = 'Привет! Я помогу тебе подобрать тариф. Начнём?\n\nДля начала напиши улицу и номер дома.';
+export const applicationFollowup = 'Могу ещё чем-нибудь помочь?';
+
+export function answerFromCard(text,{plan,equipment}={}) {
+  const question=text.trim().toLowerCase().replace(/[.!?]+$/,'');
+  if(/^(спасибо(?: большое)?|благодарю|нет(?:,? спасибо)?|всё понятно)$/.test(question))return 'Пожалуйста! Если появится вопрос, я рядом.';
+  if(plan&&/^(?:сколько стоит(?: тариф| подключение)?|какая цена(?: тарифа)?|какая абонентская плата)$/.test(question)){
+    return 'По условиям демо тариф «'+plan.name+'» стоит '+plan.price+' ₽ в месяц'+(plan.months?' первые '+plan.months+' мес., затем '+plan.after+' ₽ в месяц.':'.');
+  }
+  if(equipment&&/подойд[её]т ли (?:мой )?роутер|какую скорость (?:даст|поддерживает) (?:мой )?роутер/.test(question)){
+    return equipment.cableCeiling==null?'Характеристики роутера нужно уточнить по модели или наклейке.':
+      'По характеристикам портов у '+equipment.name+' скорость по кабелю — до '+equipment.cableCeiling+' Мбит/с. Скорость Wi‑Fi зависит от устройства, расстояния и помех.';
+  }
+  return null;
+}
 
 export const plans = {
   basic: {name:'Базовый', speed:100, price:700},

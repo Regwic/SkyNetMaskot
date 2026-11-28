@@ -83,7 +83,7 @@ button:disabled,input:disabled,select:disabled{opacity:.6;cursor:wait}
 @media(prefers-reduced-motion:reduce){.clear-chat{transition:none}}
 
 /* Touch targets and type remain usable with zoom and larger system text. */
-@media(min-width:768px) and (max-width:1023px){.chat:has(.panel input:not([type=checkbox]),.panel select) #chat-form{display:none}}
+@media(min-width:768px) and (max-width:1023px){.chat:not(:has(.application)):has(.panel input:not([type=checkbox]),.panel select) #chat-form{display:none}}
 .chat button{min-height:44px;min-width:44px;touch-action:manipulation}
 .chat input:not([type=checkbox]),.chat select{min-height:48px}
 .panel label.check{min-height:44px;cursor:pointer;line-height:1.5}
@@ -125,7 +125,7 @@ button:disabled,input:disabled,select:disabled{opacity:.6;cursor:wait}
  .panel .card{min-width:0;padding:16px;border-radius:12px}
  .panel .card button{width:100%}.fields>.primary{width:100%;min-height:48px}
  #chat-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--chat-line)}
- .chat:has(.panel input:not([type=checkbox]),.panel select) #chat-form{display:none}
+ .chat:not(:has(.application)):has(.panel input:not([type=checkbox]),.panel select) #chat-form{display:none}
  #message{width:100%;font:400 1rem/1.4 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;padding:12px;border-radius:12px}
  #chat-form button{font:600 .9375rem/1.3 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;padding:0 12px;border-radius:12px}
  .thinking-status{font-size:.875rem;padding:10px 12px}
@@ -169,6 +169,11 @@ button:disabled,input:disabled,select:disabled{opacity:.6;cursor:wait}
 .application-status{background:#deefd2;border-radius:20px;padding:4px 10px}
 .application-head h2{margin:8px 0 0;font-size:clamp(1.45rem,5cqi,1.85rem);font-weight:750;line-height:1.16;letter-spacing:-.035em}
 .application .application-head p{margin:8px 0 0;color:var(--chat-muted);font-size:.9375rem}
+.application-discussion{padding:12px clamp(18px,4cqi,26px);border-bottom:1px solid var(--chat-line);background:#fbfdf9}
+.application .application-discussion>p{margin:0;color:var(--chat-green);font-size:.9375rem;font-weight:600}
+.application-discussion .history:not(:empty){margin-top:10px}
+.application-discussion .bubble{margin:0;font-size:.9375rem;color:var(--chat-ink);animation-name:reply-reveal}
+.application-discussion .bubble.error{color:#853923}
 .application-section{padding:16px clamp(18px,4cqi,26px)}
 .application-section + .application-section{border-top:1px solid var(--chat-line)}
 .application .application-section h3{margin:0 0 10px;font-size:1rem;line-height:1.3;font-weight:700}

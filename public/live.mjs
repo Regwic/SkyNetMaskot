@@ -48,8 +48,9 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
   let config;
   try{config=await request('config');if(!config.backend)return null;}catch{return null;}
   function credentials(){const s=current().live;return {sessionId:s.sessionId,sessionToken:s.sessionToken,revision:s.revision};}
-  function apply(result,{message=true}={}){
-    const s=current();s.live={...s.live,...result};s.ticketRequestId=undefined;
+  function apply(result,{message=true,preserveRequest=false}={}){
+    const s=current();s.live={...s.live,...result};
+    if(!preserveRequest)s.ticketRequestId=undefined;
     if(message&&result.reply)say(result.reply);
     if(result.warning)say(result.warning,'error');
     save();
@@ -71,7 +72,9 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
       catch(error){if(error.status!==404)throw error;}
     }
     const result=await request('session',{mode});
-    s.live=result;s.messages=[['bot',mode==='home'?homeGreeting:result.view.reply]];save();
+    s.live=result;s.messages=[['bot',mode==='home'?homeGreeting:result.view.reply]];
+    delete s.applicationMessages;delete s.ticketConsent;
+    save();
   }
   function selectionReply(fields){
     const f={...current().live.fields,...fields};
@@ -91,13 +94,19 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
   async function update(fields){
     const answer=selectionReply(fields);
     if(answer){say(answer,'user');save();}
-    try{apply(await request('session/update',{...credentials(),fields}));}
+    try{
+      const result=await request('session/update',{...credentials(),fields});
+      delete current().ticketConsent;
+      apply(result);
+    }
     catch(error){if(error.status===409){apply(await request('session/read',credentials()),{message:false});}throw error;}
   }
   async function submit(text){
+    const state=current().live;
+    const preserveRequest=state.view.ready;
     say(text,'user');
-    try{apply(await request('chat',{...credentials(),text}));}
-    catch(error){if(error.status===409)apply(await request('session/read',credentials()),{message:false});throw error;}
+    try{apply(await request('chat',{...credentials(),text,ticketId:state.ticket?.id}),{preserveRequest});}
+    catch(error){if(error.status===409)apply(await request('session/read',credentials()),{message:false,preserveRequest});throw error;}
   }
   function fieldControl(p,key,label,value,type='text'){
     const [wrap,field]=input(label,value??'',type);p.append(wrap);return field;
@@ -281,7 +290,8 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
     name.autocomplete='name';
     name.oninput=()=>{current().contactName=name.value;save();};
     contact.oninput=()=>{current().contact=contact.value;save();};
-    const [consentWrap,consent]=check('Подтверждаю данные и передачу заявки специалисту',false);contacts.append(consentWrap);
+    const [consentWrap,consent]=check('Подтверждаю данные и передачу заявки специалисту',current().ticketConsent);
+    consent.onchange=()=>{current().ticketConsent=consent.checked;};contacts.append(consentWrap);
     if(current().ticketError){
       const error=node('p',current().ticketError);error.className='application-error';error.setAttribute('role','alert');contacts.append(error);
     }

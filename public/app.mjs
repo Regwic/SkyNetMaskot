@@ -3,7 +3,7 @@ import {api as transportApi} from './transport.mjs';
 import {revealMessage} from './message-motion.mjs';
 import {appendRouterPhoto} from './router-photo.mjs';
 import {lookupRouter,assessRouter} from './router-check.mjs';
-import {demoHome,hasHouseNumber,plans,routers,recommend,ceiling,homeGreeting} from './domain.mjs';
+import {applicationFollowup,answerFromCard,demoHome,hasHouseNumber,plans,routers,recommend,ceiling,homeGreeting} from './domain.mjs';
 const get=id=>document.getElementById(id);
 const node=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;};
 const start={home:homeGreeting,business:'Напишите ИНН компании, и я помогу собрать бриф на подключение.'};
@@ -38,8 +38,14 @@ const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const compactChat=matchMedia('(max-width:1023px)');
 const inputSteps=new Set(['address','addressConfirmed','name','people','first','second','routerModel']);
 let pendingReplies=[];
-let renderedMode;
+let replyInApplication=false,activity;
 let panelSignature='';
+const applicationDiscussion=node('section');
+applicationDiscussion.className='application-discussion';
+applicationDiscussion.setAttribute('aria-label','Другие вопросы к Лучу');
+const applicationHistory=node('div');
+applicationHistory.className='history';applicationHistory.setAttribute('aria-live','polite');
+applicationDiscussion.append(node('p',applicationFollowup),applicationHistory);
 const currentApplication=()=>get('panel').querySelector('[data-application]');
 function applicationTop(scroller,application){
  return scroller.scrollTop+application.getBoundingClientRect().top-scroller.getBoundingClientRect().top-4;
@@ -61,11 +67,17 @@ function scrollChat(force=false){
    });
  }
 }
-function renderMessages(animateFrom=Infinity){
- const history=get('history');
+function messageList(inApplication){return inApplication?(current().applicationMessages??=[]):current().messages;}
+function scrollToApplicationMessage(message=applicationHistory.lastElementChild){
+ if(!message||message.hidden||!message.isConnected)return;
+ const scroller=get('panel').parentElement;
+ scroller.scrollTo({top:applicationTop(scroller,message),behavior:'instant'});
+}
+function renderMessages(animateFrom=Infinity,inApplication=false){
+ const history=inApplication?applicationHistory:get('history');
  const replies=[];
- if(renderedMode!==mode){history.replaceChildren();renderedMode=mode;}
- const messages=current().messages;
+ if(history.dataset.mode!==mode){history.replaceChildren();history.dataset.mode=mode;}
+ const messages=messageList(inApplication);
  while(history.children.length>messages.length)history.lastChild.remove();
  messages.forEach(([role,text],index)=>{
    let message=history.children[index];
@@ -81,23 +93,26 @@ function renderMessages(animateFrom=Infinity){
 }
 function say(text,role='bot'){
  if(busy&&role!=='user'){pendingReplies.push([role,text]);return;}
- current().messages.push([role,text]);
- if(role==='user'){renderMessages();scrollChat(true);}
+ messageList(replyInApplication).push([role,text]);
+ if(role==='user'){
+   renderMessages(Infinity,replyInApplication);
+   if(replyInApplication)scrollToApplicationMessage();else scrollChat(true);
+ }
 }
 function showActivity(active,label='Готовлю ответ'){
  const chat=document.querySelector('.chat');
- let status=get('thinking-status');
- if(!status){
-   status=node('div');status.id='thinking-status';status.className='thinking-status';
-   status.setAttribute('role','status');
+ if(!activity){
+   activity=node('div');activity.id='thinking-status';activity.className='thinking-status';
+   activity.setAttribute('role','status');
    const dots=node('span');dots.className='thinking-dots';dots.setAttribute('aria-hidden','true');
    dots.append(node('i'),node('i'),node('i'));
    const text=node('span');text.className='thinking-label';
-   status.append(dots,text);
-   get('history').after(status);
+   activity.append(dots,text);
  }
- status.querySelector('.thinking-label').textContent=label;
- status.hidden=!active;
+ const history=replyInApplication?applicationHistory:get('history');
+ if(history.nextElementSibling!==activity)history.after(activity);
+ activity.querySelector('.thinking-label').textContent=label;
+ activity.hidden=!active;
  chat.setAttribute('aria-busy',String(active));
  document.getElementById('blob')?.classList.toggle('thinking',active);
  const send=get('chat-form').querySelector('button');
@@ -117,13 +132,14 @@ function row(parent,cls){const n=node('div');n.className=cls;parent.append(n);re
 function input(label,value='',type='text'){const wrap=node('label',label);const field=node('input');field.type=type;field.value=value;wrap.append(field);return [wrap,field];}
 function check(label,value){const [wrap,field]=input(label,'','checkbox');wrap.className='check';field.checked=!!value;wrap.prepend(field);return [wrap,field];}
 
-async function action(run,description){
+async function action(run,description,inApplication=false){
  if(busy)return;
  const previousApplication=applicationScroll();
  const generation=++actionGeneration;
  actionController=new AbortController();
  const signal=actionController.signal;
  busy=true;
+ replyInApplication=inApplication;
  pendingReplies=[];
  const started=performance.now();
  const label=description??activityLabel();
@@ -137,20 +153,24 @@ async function action(run,description){
    const remaining=420-(performance.now()-started);
    if(remaining>0)await new Promise(resolve=>setTimeout(resolve,remaining));
    if(generation!==actionGeneration)return;
-   const animateFrom=current().messages.length;
-   current().messages.push(...pendingReplies);
+   const messages=messageList(inApplication),animateFrom=messages.length;
+   messages.push(...pendingReplies);
    pendingReplies=[];
    save();
-   const replies=renderMessages(animateFrom);
+   const replies=renderMessages(animateFrom,inApplication);
    if(replies.length)showActivity(true,'Луч печатает');
    for(const [bubble,text] of replies){
     if(generation!==actionGeneration)return;
-    await revealMessage(bubble,text,{signal,reducedMotion,onProgress:()=>scrollChat()});
+    const animation=revealMessage(bubble,text,{signal,reducedMotion,onProgress:()=>{if(!inApplication)scrollChat();}});
+    if(inApplication)scrollToApplicationMessage(bubble);
+    await animation;
    }
    if(generation!==actionGeneration)return;
    busy=false;actionController=undefined;
    save();
    render(previousApplication);
+   if(inApplication)scrollToApplicationMessage();
+   replyInApplication=false;
    scrollChat(true);
   }
  }
@@ -183,8 +203,8 @@ function reset(){
  actionGeneration++;
  actionController?.abort();actionController=undefined;
  liveFlow?.cancel();
- busy=false;pendingReplies=[];
- states[mode]=fresh(mode);renderedMode=undefined;panelSignature='';get('message').value='';
+ busy=false;pendingReplies=[];replyInApplication=false;
+ states[mode]=fresh(mode);panelSignature='';get('message').value='';
  save();render();scrollChat(true);
  if(liveFlow)return action(()=>liveFlow.ensure(mode),'Начинаю новый диалог');
 }
@@ -195,6 +215,12 @@ async function draft(data){
 async function submit(text){
  if(liveFlow)return liveFlow.submit(text);
  const s=current();say(text,'user');
+ if(replyInApplication){
+   const plan=s.draft?.record?.plan??plans[s.plan];
+   const router=s.draft?.record?.router??(s.replace?routers.new:lookupRouter(s.routerModel,s.router));
+   const equipment=plan?{...router,cableCeiling:ceiling(plan,router)}:null;
+   return say(answerFromCard(text,{plan,equipment})||'В учебном режиме могу пояснить условия карточки. Для ответа на другие вопросы нужен сервер чата.');
+ }
  if(s.step==='address')return address(text);
  if(s.step==='needs'){
    const people=Number(text.match(/\b\d{1,2}\b/)?.[0])||({один:1,одна:1,двое:2,трое:3,четверо:4}[text.toLowerCase().split(/\s/)[0]])||1;
@@ -334,14 +360,20 @@ function render(previousApplication=applicationScroll()){
  }
  else if(liveFlow&&s.live)liveFlow.renderPanel(p);
  else if(mode==='home')renderHome(p,s);else renderBusiness(p,s);
+ const application=currentApplication();
+ if(application){
+   application.querySelector('.application-head').after(applicationDiscussion);
+   renderMessages(Infinity,true);
+ }
  const form=get('chat-form');form.hidden=!(mode==='home'?['address','needs','router'].includes(s.step):s.step==='inn');
  if(liveFlow)form.hidden=Boolean(s.live?.ticket)||['address','addressConfirmed'].includes(s.live?.view.next);
+ if(application)form.hidden=false;
+ get('message').placeholder=application?'Задайте любой вопрос…':'Напишите сообщение…';
  p.parentElement.classList.toggle('with-docked-input',Boolean(s.live)&&inputSteps.has(p.dataset.step));
  for(const el of [...form.elements,...p.querySelectorAll('button,input,select')])el.disabled=busy;
  showActivity(busy);
  p.inert=busy;
  p.classList.toggle('panel-busy',busy);
- const application=currentApplication();
  if(application){
    const scroller=p.parentElement;
    const offset=previousApplication?.key===application.dataset.application?Math.max(0,previousApplication.offset):0;
@@ -362,7 +394,11 @@ for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{
  render();scrollChat(true);
 };
 get('clear-chat').onclick=reset;
-get('chat-form').onsubmit=event=>{event.preventDefault();const input=get('message'),text=input.value.trim();if(!text)return;input.value='';action(()=>submit(text));};
+get('chat-form').onsubmit=event=>{
+ event.preventDefault();const input=get('message'),text=input.value.trim();if(!text||busy)return;
+ const inApplication=Boolean(currentApplication());input.value='';
+ action(()=>submit(text),inApplication?'Готовлю ответ':undefined,inApplication);
+};
 render();
 
 async function initializeLive(){
