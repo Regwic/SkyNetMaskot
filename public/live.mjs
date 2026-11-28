@@ -41,7 +41,25 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
     }
     const result=await request('session',{mode});s.live=result;s.messages=[['bot',result.view.reply]];save();
   }
+  function selectionReply(fields){
+    const f={...current().live.fields,...fields};
+    const profiles={restaurant:'Ресторан или кафе',studio:'Дизайн-студия',other:'Другая площадка'};
+    if(fields.companyConfirmed)return 'Подтверждаю компанию: '+f.name+' · '+profiles[f.profile];
+    if(fields.addressConfirmed)return 'Подтверждаю адрес: '+f.address;
+    const labels={inn:'ИНН',name:'Компания',address:'Адрес',people:'Человек дома',calls:'Одновременные видеозвонки',video:'Фильмы в 4K',games:'Загрузка больших игр',routerModel:'Роутер',
+      first:f.profile==='restaurant'?'Гостей в Wi-Fi в час пик':'Рабочих мест',second:f.profile==='restaurant'?'Касс и терминалов':'Одновременных отправок больших файлов',area:'Площадь',zones:'Зоны помещения'};
+    return Object.entries(fields).map(([key,value])=>{
+      if(key==='plan')return 'Выбираю тариф «'+plans[value].name+'» · '+plans[value].speed+' Мбит/с';
+      if(key==='replace')return value?'Добавить роутер '+routers.new.name:'Оставить свой роутер';
+      if(key==='profile')return profiles[value];
+      if(!labels[key])return '';
+      const text=typeof value==='boolean'?(value?'Да':'Нет'):String(value);
+      return labels[key]+': '+text+(key==='area'?' м²':'');
+    }).filter(Boolean).join('\n');
+  }
   async function update(fields){
+    const answer=selectionReply(fields);
+    if(answer){say(answer,'user');save();}
     try{apply(await request('session/update',{...credentials(),fields}));}
     catch(error){if(error.status===409){apply(await request('session/read',credentials()),{message:false});}throw error;}
   }
