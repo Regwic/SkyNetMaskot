@@ -67,6 +67,7 @@ function ticketCard(active,ticket,externalDelivery){
   : 'tel:'+contact.value.replace(/[^+\d]/g,'');
  fact('Связаться',link);
  fact('Компания',brief.company?.name);
+ fact('Сфера деятельности',brief.company?.sector);
  if(brief.plan)fact('Тариф',brief.plan.name+' · '+brief.plan.speed+' Мбит/с');
  fact('Роутер',brief.equipment?.name);
  const details=element('details');

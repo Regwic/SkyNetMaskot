@@ -1,4 +1,4 @@
-import {plans,routers,ceiling,findAddress,suggestAddresses,hasHouseNumber,homeGreeting,businessGreeting,businessProfiles,businessLoad,parseInn,validInn} from './domain.mjs';
+import {plans,routers,ceiling,findAddress,suggestAddresses,hasHouseNumber,homeGreeting,businessGreeting,businessLoad,parseInn,validInn} from './domain.mjs';
 import {lookupRouter,assessRouter} from './router-check.mjs';
 import {appendRouterPhoto} from './router-photo.mjs';
 
@@ -120,14 +120,14 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
     save();
   }
   function selectionReply(fields){
-    const f={...current().live.fields,...fields};
-    if(fields.companyConfirmed)return 'Подтверждаю компанию: '+f.name+' · '+businessProfiles[f.profile];
+    const state=current().live,f={...state.fields,...fields};
+    const sector=state.view.business?.sector;
+    if(fields.companyConfirmed)return 'Подтверждаю компанию: '+fields.name+(sector?' · '+sector:'');
     const labels={inn:'ИНН',name:'Компания',address:'Адрес',people:'Человек дома',calls:'Одновременные видеозвонки',video:'Фильмы в 4K',games:'Загрузка больших игр',routerModel:'Роутер',
-      ...businessLoad[f.profile],area:'Площадь',zones:'Зоны помещения'};
+      ...businessLoad[f.profile],...state.view.business,sector:'Сфера деятельности',area:'Площадь',zones:'Зоны помещения'};
     return Object.entries(fields).map(([key,value])=>{
       if(key==='plan')return 'Выбираю тариф «'+plans[value].name+'» · '+plans[value].speed+' Мбит/с';
       if(key==='replace')return value?'Добавить роутер '+routers.new.name:'Оставить свой роутер';
-      if(key==='profile')return businessProfiles[value];
       if(!labels[key])return '';
       const text=typeof value==='boolean'?(value?'Да':'Нет'):String(value);
       return labels[key]+': '+text+(key==='area'?' м²':'');
@@ -296,6 +296,7 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
   }
   function companyCard(p,state){
     const f=state.fields,company=state.company,found=Boolean(company?.name&&!company.manual);
+    const assessment=state.view.business??{};
     const application=applicationCard(p,node,{key:'business-company',title:'Проверьте компанию',
       category:company?.demo?'Учебные данные':found?'Сведения из открытого реестра':'Реквизиты для заявки',address:company?.name??''});
     const details=applicationSection(application);
@@ -322,27 +323,40 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
     if(source){
       const link=node('a','Источник: '+source[0]);link.href=source[1];link.target='_blank';link.rel='noopener noreferrer';details.append(link);
     }
-    const controls=row(applicationSection(application,'Тип площадки'),'fields');
+    const controls=row(applicationSection(application,'Сфера деятельности'),'fields');
     const name=found?null:fieldControl(controls,'name','Название компании',f.name);
-    const profileWrap=node('label','Площадка'),profile=node('select');
-    for(const [value,label] of Object.entries(businessProfiles)){const option=node('option',label);option.value=value;profile.append(option);}
-    profile.value=f.profile||'other';profileWrap.append(profile);controls.append(profileWrap);
+    controls.append(node('strong',assessment.sector??'Сфера пока не определена'));
+    if(assessment.source==='ai')controls.append(node('small',['Предварительный вывод Арни',assessment.basis].filter(Boolean).join(' · ')));
+    if(assessment.recommendation)controls.append(node('p',assessment.recommendation));
     const error=node('small','Укажите название компании.');error.className='address-error';error.hidden=true;error.setAttribute('role','alert');controls.append(error);
     if(name)name.oninput=()=>{current().companyNameDraft=name.value;error.hidden=true;};
     if(name)name.value=current().companyNameDraft??name.value;
-    controls.append(node('small','Фактический адрес подключения уточним на следующем шаге.'));
-    controls.append(button('Подтвердить компанию',()=>{
+    const correction=node('details');
+    correction.append(node('summary','Уточнить сферу'));
+    const edit=row(correction,'fields');
+    const description=fieldControl(edit,'sector','Чем занимается площадка',f.sector);
+    description.maxLength=140;
+    correction.append(button('Обновить вывод',()=>{
+      const confirmedName=(name?.value??company?.name??'').trim();
+      if(!confirmedName){error.hidden=false;name?.focus();return;}
+      const sector=description.value.trim();
+      if(!sector){description.focus();return;}
+      return action(()=>update({name:confirmedName,sector}),'Уточняю сферу и вопросы по подключению');
+    }));
+    controls.append(correction);
+    controls.append(button(found||f.name?'Подтвердить компанию':'Подготовить данные',()=>{
       const confirmedName=found?company.name:name.value.trim();
       if(!confirmedName){error.hidden=false;return;}
       return action(async()=>{
-        await update({name:confirmedName,profile:profile.value,companyConfirmed:true});delete current().companyNameDraft;save();
-      });
+        await update({name:confirmedName,companyConfirmed:confirmedName===f.name});delete current().companyNameDraft;save();
+      },confirmedName===f.name?'Подтверждаю компанию':'Определяю сферу деятельности');
     },'primary'));
     const alternatives=row(controls,'choices');
     alternatives.append(button('Изменить ИНН',()=>{
       current().editingInn=true;delete current().companyNameDraft;render();scrollChat(true);
     }));
     if(company?.lookupStatus==='unavailable')alternatives.append(button('Повторить поиск',()=>action(()=>update({inn:f.inn}),'Ищу компанию по ИНН')));
+    else if(found&&config.llmConfigured&&assessment.source!=='ai'&&!f.sector)alternatives.append(button('Повторить анализ',()=>action(()=>update({inn:f.inn}),'Определяю сферу деятельности')));
   }
   function review(p,state){
     const f=state.fields,v=state.view;
@@ -382,13 +396,14 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
     }
     if(state.mode==='business'){
       const workplace=applicationSection(application,f.name);
-      const load=businessLoad[f.profile]??businessLoad.other;
+      const load=v.business??businessLoad[f.profile]??businessLoad.other;
+      if(load.sector)workplace.append(node('p',load.sector));
       workplace.append(node('p',f.area+' м² · '+f.zones),node('p',load.first+': '+f.first+' · '+load.second.toLowerCase()+': '+f.second));
-      workplace.append(node('p',{
+      workplace.append(node('p',load.recommendation??{
         restaurant:'Специалист проверит разделение гостевого Wi-Fi и рабочих систем.',
         studio:'Специалист уточнит исходящую скорость и подключение рабочих станций.',
         other:'Специалист рассчитает нагрузку рабочих мест и гостевого Wi-Fi.'
-      }[f.profile]));
+      }[f.profile??'other']));
       if(v.technicalCheckRequired)workplace.append(node('small','Специалист проверит техническую возможность и стоимость по адресу.'));
     }
     const contacts=applicationSection(application,'Контакты');
@@ -463,6 +478,7 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
       if(name){
         const details=applicationSection(application,ticket.brief.company?'Компания':'Роутер');
         details.append(node('p',name));
+        if(ticket.brief.company?.sector)details.append(node('small',ticket.brief.company.sector));
         const limit=ticket.brief.equipment?.cableCeiling;
         if(limit!=null)details.append(node('small','До '+limit+' Мбит/с по кабелю'));
       }
@@ -516,7 +532,7 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
       const options=row(controls,'choices');for(const [label,value] of [['Да',true],['Нет',false]])options.append(button(label,()=>action(()=>update({[next]:value}))));return;
     }
     if(next==='routerModel'){routerControl(controls,state);return;}
-    const labels={people:'Человек дома',...businessLoad[f.profile],area:'Площадь, м²',zones:'Зоны помещения'};
+    const labels={people:'Человек дома',...businessLoad[f.profile??'other'],...v.business,area:'Площадь, м²',zones:'Зоны помещения'};
     const numeric=['people','first','second','area'].includes(next);
     const field=fieldControl(controls,next,labels[next]||next,f[next],numeric?'number':'text');
     field.enterKeyHint='go';

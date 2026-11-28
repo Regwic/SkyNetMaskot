@@ -3,7 +3,7 @@ import {api as transportApi} from './transport.mjs';
 import {revealMessage} from './message-motion.mjs';
 import {appendRouterPhoto} from './router-photo.mjs';
 import {lookupRouter,assessRouter} from './router-check.mjs';
-import {applicationFollowup,answerFromCard,demoHome,hasHouseNumber,plans,routers,recommend,ceiling,homeGreeting,businessGreeting,businessProfiles,businessLoad,parseInn,validInn} from './domain.mjs';
+import {applicationFollowup,answerFromCard,demoHome,hasHouseNumber,plans,routers,recommend,ceiling,homeGreeting,businessGreeting,businessLoad,parseInn,validInn} from './domain.mjs';
 const get=id=>document.getElementById(id);
 const node=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;};
 const start={home:homeGreeting,business:businessGreeting};
@@ -254,7 +254,7 @@ async function submit(text){
    if(!validInn(inn)){say('Введите действительный ИНН юрлица из 10 цифр.');return;}
    const company=await api('company',{inn});
    Object.assign(s,{inn,company,profile:company.profile??'other',step:'business-fields'});
-   say(company.manual?'Поиск в реестре сейчас недоступен для этого ИНН. Продолжим по вашим данным.':(company.demo?'Учебная компания. ':'Нашёл компанию. ')+(company.name??'')+' Подтвердите тип площадки и адрес подключения.');
+   say(company.manual?'Поиск в реестре сейчас недоступен для этого ИНН. Продолжим по вашим данным.':(company.demo?'Учебная компания. ':'Нашёл компанию. ')+(company.name??'')+' Проверьте сведения и укажите адрес подключения.');
    return;
  }
  say('Воспользуйтесь действиями в карточке ниже.');
@@ -330,12 +330,10 @@ function renderBusiness(p,s){
    const labels=businessLoad[s.profile];
    const [aWrap,a]=input(labels.first,s.first??'','number');a.min=0;
    const [bWrap,b]=input(labels.second,s.second??'','number');b.min=0;
-   const profileLabel=node('label','Тип площадки'),profile=node('select');
-   for(const [id,label] of Object.entries(businessProfiles)){const o=node('option',label);o.value=id;profile.append(o);}
-   profile.value=s.profile;profileLabel.append(profile);
-   function sync(){Object.assign(s,{name:name.value,address:addr.value,area:area.value,zones:zones.value,first:a.value,second:b.value});save();}
-   for(const f of [name,addr,area,zones,a,b])f.oninput=sync;
-   profile.onchange=()=>{sync();s.profile=profile.value;s.first='';s.second='';save();render();};
+   const [sectorWrap,sector]=input('Сфера деятельности',s.sector??s.company.activity);
+   sector.maxLength=140;
+   function sync(){Object.assign(s,{name:name.value,sector:sector.value,address:addr.value,area:area.value,zones:zones.value,first:a.value,second:b.value});save();}
+   for(const f of [name,sector,addr,area,zones,a,b])f.oninput=sync;
    file.onchange=()=>{
      const upload=file.files[0];if(!upload)return;
      return action(async()=>{
@@ -348,7 +346,7 @@ function renderBusiness(p,s){
      say('Распознал данные плана. Проверьте и исправьте их в карточке.');
      },'Читаю планировку');
    };
-   r.append(nameWrap,profileLabel,addrWrap,areaWrap,zonesWrap,fileWrap,aWrap,bWrap,button('Открыть бриф',()=>action(()=>{
+   r.append(nameWrap,sectorWrap,addrWrap,areaWrap,zonesWrap,fileWrap,aWrap,bWrap,button('Открыть бриф',()=>action(()=>{
      sync();if(!s.name?.trim()||!s.address?.trim()||!s.first||!s.second||Number(s.first)<0||Number(s.second)<0)throw new Error('Заполните компанию, адрес и оба поля нагрузки.');
      s.step='business-review';s.peak=true;
    }),'primary'));
@@ -356,10 +354,10 @@ function renderBusiness(p,s){
  if(s.step==='business-review'){
    const application=applicationCard(p,node,{key:s.step,title:'Бриф на подключение',category:s.name,address:s.address});
    p=row(application,'application-section');
-   p.append(node('p',[s.area&&s.area+' м²',s.zones].filter(Boolean).join(' · ')));
+   p.append(node('p',[s.sector,s.area&&s.area+' м²',s.zones].filter(Boolean).join(' · ')));
    const [w,f]=check('Час пик',s.peak);f.onchange=()=>{s.peak=f.checked;save();render();};p.append(w,node('p',businessAdvice(s)),node('small','Доступность и стоимость уточнит SkyNet.'));
    p.append(row(p,'choices'));p.lastChild.append(button('Изменить данные',()=>{s.step='business-fields';save();render();}),
-     button('Сохранить бриф',()=>action(()=>draft({kind:'business',name:s.name,inn:s.inn,address:s.address,area:s.area,zones:s.zones,profile:s.profile,needs:businessAdvice(s)+' '+businessLoad[s.profile].first+': '+s.first+'. '+businessLoad[s.profile].second+': '+s.second+'.'})),'primary'));
+     button('Сохранить бриф',()=>action(()=>draft({kind:'business',name:s.name,inn:s.inn,address:s.address,area:s.area,zones:s.zones,profile:s.profile,sector:s.sector,needs:businessAdvice(s)+' '+businessLoad[s.profile].first+': '+s.first+'. '+businessLoad[s.profile].second+': '+s.second+'.'})),'primary'));
  }
 }
 function updateIntro(s){
