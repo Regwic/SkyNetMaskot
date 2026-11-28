@@ -16,7 +16,7 @@ export const routers = {
 };
 function addressKey(value) {
   return value.toLowerCase().replace(/ё/g,'е')
-    .replace(/(?:^|[\s,.])(?:санкт[ -]петербург|спб|улица|проспект|пр-т|ул|пр|дом|д)(?=[\s,.]|$)/g,' ')
+    .replace(/(?:^|[\s,.])(?:санкт[ -]петербург|спб|улица|проспект|пр-кт|пр-т|ул|пр|дом|д)(?=[\s,.]|$)/g,' ')
     .replace(/[,.]/g,' ').replace(/\s+/g,' ').trim();
 }
 export function findAddress(value) {

@@ -90,15 +90,19 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
     field.setAttribute('aria-controls',list.id);field.setAttribute('aria-expanded','false');
     const error=node('small','Укажите улицу и номер дома.');
     error.className='address-error';error.hidden=true;error.id='address-error';
-    error.setAttribute('role','alert');field.setAttribute('aria-describedby',error.id);
-    let matches=[],active=-1,timer,controller;
+    error.setAttribute('role','alert');
+    const hint=node('small','Начните вводить название улицы.');
+    hint.className='address-hint';hint.id='address-hint';hint.setAttribute('role','status');
+    group.append(hint,error);
+    field.setAttribute('aria-describedby',hint.id+' '+error.id);
+    let matches=[],streets=[],active=-1,timer,controller;
     cancelAddressLookup=()=>{clearTimeout(timer);controller?.abort();};
-    function show(values){
-      matches=values;active=-1;list.replaceChildren();
+    function show(values,streetMatches=[]){
+      matches=values;streets=streetMatches;active=-1;list.replaceChildren();
       list.hidden=!values.length;field.setAttribute('aria-expanded',String(!list.hidden));
       field.removeAttribute('aria-activedescendant');
       values.forEach((value,index)=>{
-        const option=button(value,()=>accept(value));
+        const option=button(value,()=>select(value));
         option.id='address-option-'+index;option.tabIndex=-1;
         option.setAttribute('role','option');option.setAttribute('aria-selected','false');
         option.onpointerdown=event=>{if(event.pointerType==='mouse')event.preventDefault();};
@@ -109,9 +113,21 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
         list.style.maxHeight=Math.max(48,Math.min(184,group.getBoundingClientRect().top-top-8))+'px';
       }
     }
+    function select(value){
+      if(!streets.includes(value))return accept(value);
+      cancelAddressLookup();
+      field.value=value+', ';
+      current().addressDraft=field.value;
+      error.hidden=true;field.removeAttribute('aria-invalid');
+      hint.textContent='Укажите номер дома.';
+      show([]);
+      field.focus({preventScroll:true});
+      field.setSelectionRange(field.value.length,field.value.length);
+    }
     function accept(value){
       const address=findAddress(value)?.name??value.trim();
       if(!hasHouseNumber(address)){
+        hint.textContent='';
         error.hidden=false;field.setAttribute('aria-invalid','true');return;
       }
       cancelAddressLookup();show([]);
@@ -127,7 +143,9 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
       cancelAddressLookup();
       const local=suggestAddresses(query);
       show(local);
+      hint.textContent=local.length?'Выберите вариант или введите адрес целиком.':'Начните вводить название улицы.';
       if(!config.addressLookup||query.length<3||findAddress(query))return;
+      hint.textContent=local.length?hint.textContent:'Ищу адрес…';
       timer=setTimeout(async()=>{
         const pending=new AbortController();controller=pending;
         try{
@@ -135,19 +153,32 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
             method:'POST',headers:{'Content-Type':'application/json'},
             body:JSON.stringify({query}),signal:AbortSignal.any([pending.signal,AbortSignal.timeout(3000)])
           });
-          if(!response.ok)return;
+          if(!response.ok)throw new Error('Address lookup failed');
           const result=await response.json();
           if(!pending.signal.aborted&&field.isConnected&&field.value.trim()===query&&Array.isArray(result.addresses)){
             const merged=new Set([...local,...result.addresses.map(value=>findAddress(value)?.name??value)]);
-            show([...merged].slice(0,5));
+            const streetMatches=Array.isArray(result.streets)?result.streets:[];
+            const results=[...merged].slice(0,5);
+            if(streetMatches.length&&results.length){
+              results.splice(4);
+              results.push(streetMatches[0]);
+            }else if(streetMatches.length)results.push(...streetMatches.slice(0,5));
+            show(results,streetMatches);
+            hint.textContent=results.length?'Выберите вариант или введите адрес целиком.':'Введите адрес целиком.';
           }
-        }catch{ /* Manual address input is always available. */ }
+        }catch{
+          if(!pending.signal.aborted&&field.isConnected)hint.textContent='Можно ввести адрес целиком.';
+        }
       },350);
     };
     field.onkeydown=event=>{
       if(event.isComposing)return;
       if(event.key==='Escape'){cancelAddressLookup();show([]);return;}
-      if(event.key==='Enter'){event.preventDefault();accept(matches[active]??field.value);return;}
+      if(event.key==='Enter'){
+        event.preventDefault();
+        if(active>=0)select(matches[active]);else accept(field.value);
+        return;
+      }
       if(!matches.length||!['ArrowUp','ArrowDown'].includes(event.key))return;
       event.preventDefault();
       active=active<0?(event.key==='ArrowDown'?0:matches.length-1)

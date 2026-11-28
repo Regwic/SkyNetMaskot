@@ -146,4 +146,6 @@ button:disabled,input:disabled,select:disabled{opacity:.6;cursor:wait}
 .panel .address-suggestions button{min-height:44px;text-align:left;border:0;border-radius:8px;color:#fff;padding:9px 12px;overflow-wrap:anywhere}
 .panel .address-suggestions button[aria-selected=true],.panel .address-suggestions button:hover{background:#ffffff20;transform:none}
 .address-error{display:block;color:#ffd3c4;margin-top:6px}
+.panel .address-hint{display:block;min-height:1.5em;margin-top:6px;color:#cbd7dc}
+.address-field:has(.address-error:not([hidden])) .address-hint{display:none}
 @media(max-width:1023px){.chat input:not([type=checkbox]),.chat select,.chat textarea{font-size:max(16px,1rem)}}
