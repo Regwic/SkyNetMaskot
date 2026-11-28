@@ -1,4 +1,4 @@
-import {applicationCard,createLiveFlow} from './live.mjs';
+import {applicationCard,createLiveFlow,tariffOptions} from './live.mjs';
 import {api as transportApi} from './transport.mjs';
 import {revealMessage} from './message-motion.mjs';
 import {appendRouterPhoto} from './router-photo.mjs';
@@ -52,7 +52,9 @@ applicationDiscussion.className='application-discussion';
 applicationDiscussion.setAttribute('aria-label','Другие вопросы к Арни');
 const applicationHistory=node('div');
 applicationHistory.className='history';applicationHistory.setAttribute('aria-live','polite');
-applicationDiscussion.append(node('p',applicationFollowup),applicationHistory);
+const followupPrompt=node('p',applicationFollowup);
+followupPrompt.className='bubble bot';
+applicationDiscussion.append(followupPrompt,applicationHistory);
 const currentApplication=()=>get('panel').querySelector('[data-application]');
 function applicationTop(scroller,application){
  return scroller.scrollTop+application.getBoundingClientRect().top-scroller.getBoundingClientRect().top-4;
@@ -206,8 +208,8 @@ function results(){
  s.offers=recommend(house,s.needs);
  const assessment=assessRouter(plans[s.offers[0]],lookupRouter(s.routerModel,s.router),house.plans);
  if(assessment?.slowerPlanId&&!s.offers.includes(assessment.slowerPlanId))s.offers.push(assessment.slowerPlanId);
- s.plan=s.offers.includes(s.plan)?s.plan:s.offers[0];
- s.step='compare';
+ delete s.plan;
+ s.step='choose-plan';
 }
 function needs(data){
  const s=current();s.needs=data;s.step='router';
@@ -215,7 +217,8 @@ function needs(data){
 }
 function setRouter(model){
  const s=current();s.routerModel=model;s.router=lookupRouter(model).id;s.replace=false;results();
- say(assessRouter(plans[s.plan],lookupRouter(model),demoHome(s.address).plans).message);
+ say(assessRouter(plans[s.offers[0]],lookupRouter(model),demoHome(s.address).plans).message);
+ say('Выберите тариф, и я соберу карточку заявки.');
 }
 function reset(){
  actionGeneration++;
@@ -270,21 +273,21 @@ function renderHome(p,s){
      say('На наклейке: '+model+'. Проверьте модель и отправьте сообщение.');
    }});
  }
+ if(s.step==='choose-plan'){
+   tariffOptions(p,s.offers.map(id=>({id,...plans[id]})),lookupRouter(s.routerModel,s.router),{node,row,card,button,choose:id=>action(()=>{
+     s.plan=id;s.step='compare';say('Выбираю тариф «'+plans[id].name+'»','user');
+   },'Собираю карточку заявки')});
+ }
  if(s.step==='compare'||s.step==='home-form'){
    const application=applicationCard(p,node,{key:s.step,title:s.step==='compare'?'Что подойдёт для дома':'Заявка на подключение',category:'Домашний интернет',address:s.address});
    p=row(application,'application-section');
    const plan=plans[s.plan];
-   const available=row(p,'choices');
-   for(const id of s.offers){
-     const item=plans[id];
-     const b=button(item.name+' · '+item.speed+' Мбит/с',()=>{s.plan=id;save();render();});
-     b.setAttribute('aria-pressed',String(s.plan===id));available.append(b);
-   }
+   p.append(button('Изменить тариф',()=>{s.step='choose-plan';save();render();scrollChat(true);}));
    p.append(node('p',plan.price+' ₽/мес.'+(plan.months?' первые '+plan.months+' мес., затем '+plan.after+' ₽/мес.':'')+' · учебные условия'));
    if(s.step==='compare'&&!textOnly){
      const options=row(p,'choices');
      for(const [key,label] of [['calls','Созвоны'],['video','4K'],['games','Большие игры']]){
-       const [w,f]=check(label,s.needs[key]);f.onchange=()=>{s.needs[key]=f.checked;results();s.plan=s.offers[0];save();render();};options.append(w);
+       const [w,f]=check(label,s.needs[key]);f.onchange=()=>{s.needs[key]=f.checked;results();save();render();scrollChat(true);};options.append(w);
      }
    }
    const choices=row(p,textOnly?'fields':'cards');
@@ -389,7 +392,7 @@ function render(previousApplication=applicationScroll()){
  const application=currentApplication();
  const discussing=application&&application.dataset.application!=='business-company';
  if(discussing){
-   application.querySelector('.application-head').after(applicationDiscussion);
+   application.after(applicationDiscussion);
    renderMessages(Infinity,true);
  }
  const form=get('chat-form');form.hidden=!(mode==='home'?['address','needs','router'].includes(s.step):s.step==='inn');

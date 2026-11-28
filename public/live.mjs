@@ -19,6 +19,20 @@ export function applicationCard(parent,node,{key,title,category,address,status})
   return article;
 }
 
+export function tariffOptions(parent,offers,router,{node,row,card,button,choose}){
+  const list=row(parent,'cards');
+  list.setAttribute('role','group');
+  list.setAttribute('aria-label','Выбор тарифа');
+  for(const offer of offers){
+    const limit=ceiling(offer,router);
+    const price=offer.price+' ₽/мес.'+(offer.months?' первые '+offer.months+' мес., затем '+offer.after+' ₽/мес.':'');
+    const option=card(offer.name,node('p',offer.speed+' Мбит/с · '+price));
+    if(limit!==null&&limit<offer.speed)option.append(node('p','С вашим роутером — до '+limit+' Мбит/с по кабелю.'));
+    option.append(button('Выбрать '+offer.name,()=>choose(offer.id),'primary'));
+    list.append(option);
+  }
+}
+
 export async function createLiveFlow({get,current,save,say,node,button,row,card,input,check,action,render,scrollChat}){
   const base=(window.LUCH_API_BASE||'').replace(/\/$/,'');
   let generation=0;
@@ -77,6 +91,7 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
     s.live=result;s.messages=[['bot',mode==='home'?homeGreeting:businessGreeting]];
     delete s.applicationMessages;delete s.ticketConsent;
     delete s.innDraft;delete s.editingInn;delete s.companyNameDraft;
+    delete s.editingPlan;
     save();
   }
   function selectionReply(fields){
@@ -316,12 +331,9 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
       speed.append(node('span',plan.name),node('strong',plan.speed+' Мбит/с'));
       price.append(node('span',plan.months?'Первые '+plan.months+' мес.':'В месяц'),node('strong',plan.price+' ₽'));
       if(plan.months)tariff.append(node('p','Затем '+plan.after+' ₽ в месяц'));
-      const choices=row(tariff,'choices application-tariffs');
-      choices.setAttribute('role','group');choices.setAttribute('aria-label','Доступные тарифы');
-      for(const offer of v.offers){
-        const choose=button(offer.name+' · '+offer.speed+' Мбит/с',()=>action(()=>update({plan:offer.id})));
-        choose.setAttribute('aria-pressed',String(offer.id===f.plan));choices.append(choose);
-      }
+      tariff.append(button('Изменить тариф',()=>{
+        current().editingPlan=true;render();scrollChat(true);
+      }));
       tariff.append(node('small','Тарифы и доступность показаны в режиме демонстрации.'));
       const assessment=v.routerCheck??assessRouter(plan,lookupRouter(f.routerModel,f.router),[]);
       const equipment=applicationSection(application,'Роутер');
@@ -434,6 +446,16 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
       }
       const footer=applicationSection(application);
       footer.append(button('Новый подбор',()=>action(async()=>{delete current().live;await ensure(state.mode);render();})));
+      return;
+    }
+    if(v.next==='plan'||(v.ready&&current().editingPlan)){
+      p.dataset.step='plan';
+      tariffOptions(p,v.offers,lookupRouter(f.routerModel,f.router),{node,row,card,button,choose:id=>action(async()=>{
+        await update({plan:id});delete current().editingPlan;
+      },'Собираю карточку заявки')});
+      if(v.ready)p.append(button('Вернуться к заявке',()=>{
+        delete current().editingPlan;render();
+      }));
       return;
     }
     if(v.ready){

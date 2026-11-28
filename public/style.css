@@ -193,10 +193,9 @@ button:disabled,input:disabled,select:disabled{opacity:.6;cursor:wait}
 .application-status{background:#deefd2;border-radius:20px;padding:4px 10px}
 .application-head h2{margin:8px 0 0;font-size:clamp(1.45rem,5cqi,1.85rem);font-weight:750;line-height:1.16;letter-spacing:-.035em}
 .application .application-head p{margin:8px 0 0;color:var(--chat-muted);font-size:.9375rem}
-.application-discussion{padding:12px clamp(18px,4cqi,26px);border-bottom:1px solid var(--chat-line);background:#fbfdf9}
-.application .application-discussion>p{margin:0;color:var(--chat-green);font-size:.9375rem;font-weight:600}
+.application-discussion{padding:12px 0 0}
 .application-discussion .history:not(:empty){margin-top:10px}
-.application-discussion .bubble{margin:0;font-size:.9375rem;color:var(--chat-ink);animation-name:reply-reveal}
+.application-discussion .bubble{margin:0;font-size:.9375rem;animation-name:reply-reveal}
 .application-discussion .bubble.error{color:#853923}
 .application-section{padding:16px clamp(18px,4cqi,26px)}
 .application-section + .application-section{border-top:1px solid var(--chat-line)}
@@ -210,8 +209,6 @@ button:disabled,input:disabled,select:disabled{opacity:.6;cursor:wait}
 .application-metric span,.application-reference span{display:block;font-size:.8125rem;color:var(--chat-muted)}
 .application-metric strong{display:block;margin-top:3px;font-size:clamp(1.12rem,4.7cqi,1.55rem);line-height:1.1;letter-spacing:-.03em}
 .application-metric + .application-metric{text-align:right}
-.application-tariffs{gap:6px;margin:10px 0 5px}
-.application-tariffs button{flex:0 1 auto;padding:7px 10px;font-size:.8125rem}
 .application button[aria-pressed=true]{border-color:#87ae72;background:#e8f3df;color:#25491c}
 .application .application-equipment{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px;margin:0 0 8px}
 .application .card{min-width:0;padding:12px;border:1px solid var(--chat-line);border-radius:11px;box-shadow:none}
