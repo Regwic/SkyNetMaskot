@@ -8,7 +8,7 @@ import {routerOcrAssets} from './scripts/router-ocr-assets.mjs';
 import {searchAddressDirectory} from './lib/address-directory.mjs';
 import {lookupCompany} from './lib/company-registry.mjs';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
-import {demoHome,plans,routers} from './public/domain.mjs';
+import {demoHome,plans,routers,normalizeVisit} from './public/domain.mjs';
 import {lookupRouter} from './public/router-check.mjs';
 
 const llm=createYandexAI();
@@ -167,7 +167,9 @@ export async function handler(req,res){
         const house=demoHome(address);
         if(!house?.plans.includes(data.plan) || !Object.hasOwn(routers,data.router)) return json(res,422,{error:'Проверьте тариф и оборудование'});
         const model=typeof data.routerModel==='string'?data.routerModel.slice(0,120):undefined;
-        record={...record,plan:plans[data.plan],router:data.replace===true?routers.new:lookupRouter(model,data.router),replace:data.replace===true};
+        const scheduling=normalizeVisit(data.visit);
+        if(scheduling.error)return json(res,422,{error:scheduling.error});
+        record={...record,plan:plans[data.plan],router:data.replace===true?routers.new:lookupRouter(model,data.router),replace:data.replace===true,visit:scheduling.visit};
       }
       if(data.kind==='business'){
         if(typeof data.name!=='string'||!data.name.trim()) return json(res,422,{error:'Укажите название компании'});

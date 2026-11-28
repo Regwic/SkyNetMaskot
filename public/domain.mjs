@@ -8,6 +8,50 @@ export const businessLoad = {
 export const businessProfiles = {restaurant:'Ресторан или кафе',studio:'Дизайн-студия',other:'Другая площадка'};
 export const applicationFollowup = 'Могу ещё чем-нибудь помочь?';
 
+export const visitWindows={
+  morning:['09:00','12:00'],midday:['12:00','15:00'],afternoon:['15:00','18:00'],evening:['18:00','21:00']
+};
+const visitTimeZone='Europe/Moscow';
+const visitClock=new Intl.DateTimeFormat('sv-SE',{
+  timeZone:visitTimeZone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'
+});
+const visitCalendar=new Intl.DateTimeFormat('ru-RU',{
+  timeZone:visitTimeZone,weekday:'long',day:'numeric',month:'long',year:'numeric'
+});
+
+function visitLocalTime(now){
+  const part=Object.fromEntries(visitClock.formatToParts(now).map(({type,value})=>[type,value]));
+  return {date:part.year+'-'+part.month+'-'+part.day,time:part.hour+':'+part.minute};
+}
+
+export function visitToday(now=new Date()){
+  return visitLocalTime(now).date;
+}
+
+export function normalizeVisit(value,now=new Date()){
+  const date=value?.date;
+  if(typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date))return {error:'Выберите день визита.'};
+  const day=new Date(date+'T00:00:00Z');
+  if(!Number.isFinite(day.getTime())||day.toISOString().slice(0,10)!==date)return {error:'Выберите действительную дату.'};
+  const {date:today,time:currentTime}=visitLocalTime(now);
+  if(date<today)return {error:'Выберите сегодня или более поздний день.'};
+  let start,end;
+  if(value.slot==='exact'){
+    if(typeof value.time!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(value.time))return {error:'Укажите удобное время.'};
+    start=value.time;
+  }else{
+    if(typeof value.slot!=='string'||!Object.hasOwn(visitWindows,value.slot))return {error:'Выберите удобное время.'};
+    [start,end]=visitWindows[value.slot];
+  }
+  if(date===today&&start<=currentTime)return {error:'На сегодня выберите время, которое ещё не наступило.'};
+  return {visit:{date,start,...(end?{end}:{}),timeZone:visitTimeZone}};
+}
+
+export function formatVisit(visit){
+  return visitCalendar.format(new Date(visit.date+'T12:00:00Z'))+' · '+visit.start+
+    (visit.end?'–'+visit.end:'')+' (МСК)';
+}
+
 export function answerFromCard(text,{plan,equipment}={}) {
   const question=text.trim().toLowerCase().replace(/[.!?]+$/,'');
   if(/^(спасибо(?: большое)?|благодарю|нет(?:,? спасибо)?|всё понятно)$/.test(question))return 'Пожалуйста! Если появится вопрос, я рядом.';

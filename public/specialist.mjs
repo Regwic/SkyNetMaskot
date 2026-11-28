@@ -1,3 +1,5 @@
+import {formatVisit} from './domain.mjs';
+
 const base=(window.LUCH_API_BASE||'').replace(/\/$/,'');
 const get=id=>document.getElementById(id);
 const login=get('login'),tokenInput=get('token'),controls=get('controls'),status=get('status'),tickets=get('tickets');
@@ -77,6 +79,7 @@ function ticketCard(active,ticket,externalDelivery){
  fact('Компания',brief.company?.name);
  fact('Сфера деятельности',brief.company?.sector);
  if(brief.plan)fact('Тариф',brief.plan.name+' · '+brief.plan.speed+' Мбит/с');
+ if(brief.visit)fact('Удобное время визита',formatVisit(brief.visit));
  fact('Роутер',brief.equipment?.name);
  const details=element('details');
  details.append(element('summary','Детали заявки'));

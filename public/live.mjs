@@ -1,4 +1,4 @@
-import {plans,routers,ceiling,findAddress,suggestAddresses,hasHouseNumber,homeGreeting,businessGreeting,businessLoad,parseInn,validInn} from './domain.mjs';
+import {plans,routers,ceiling,findAddress,suggestAddresses,hasHouseNumber,homeGreeting,businessGreeting,businessLoad,parseInn,validInn,visitToday,visitWindows,normalizeVisit,formatVisit} from './domain.mjs';
 import {lookupRouter,assessRouter} from './router-check.mjs';
 import {appendRouterPhoto} from './router-photo.mjs';
 
@@ -54,6 +54,69 @@ export function tariffOptions(parent,offers,router,{node,row,button,choose}){
     option.append(button('Выбрать '+offer.name,()=>choose(offer.id),'primary'));
     list.append(option);
   }
+}
+
+export function visitControls(section,draft,{node,row,input,button,save}){
+  const hint=node('p','Укажите удобное время по Москве. Менеджер свяжется с вами, чтобы подтвердить визит.');
+  hint.className='visit-hint';
+  section.append(hint);
+  const fields=row(section,'fields application-contact-fields visit-fields');
+  const [dateLabel,date]=input('День визита',draft.date,'date');
+  date.min=visitToday();
+  const day=row(fields,'visit-date');
+  day.append(dateLabel);
+  day.append(button('Завтра',()=>{
+    date.value=visitToday(new Date(Date.now()+86_400_000));
+    date.oninput();
+  }));
+  const timeLabel=node('label','Удобное время'),slot=node('select');
+  const windows=[];
+  for(const [value,label] of [
+    ['','Выберите интервал'],
+    ...Object.entries(visitWindows).map(([id,range])=>[id,range.join('–')]),
+    ['exact','Указать точное время']
+  ]){
+    const option=node('option',label);option.value=value;slot.append(option);
+    if(Object.hasOwn(visitWindows,value))windows.push(option);
+  }
+  slot.value=draft.slot??'';
+  timeLabel.append(slot);
+  const [exactLabel,exact]=input('Точное время',draft.time,'time');
+  exactLabel.hidden=slot.value!=='exact';
+  fields.append(timeLabel,exactLabel);
+  const error=node('p');error.className='application-error';error.hidden=true;
+  error.id='visit-error';error.setAttribute('role','alert');section.append(error);
+  const refreshWindows=()=>{
+    for(const option of windows){
+      option.disabled=date.value===date.min&&Boolean(normalizeVisit({date:date.value,slot:option.value}).error);
+    }
+  };
+  refreshWindows();
+  const saveVisit=()=>{
+    refreshWindows();
+    if(windows.some(option=>option.value===slot.value&&option.disabled))slot.value='';
+    Object.assign(draft,{date:date.value,slot:slot.value,time:exact.value});
+    exactLabel.hidden=slot.value!=='exact';
+    error.hidden=true;
+    for(const field of [date,slot,exact]){
+      field.removeAttribute('aria-invalid');
+      field.removeAttribute('aria-describedby');
+    }
+    save();
+  };
+  date.oninput=slot.onchange=exact.oninput=saveVisit;
+  return ()=>{
+    const result=normalizeVisit(draft);
+    if(result.error){
+      error.textContent=result.error;error.hidden=false;
+      const field=date.value&&date.value>=date.min?(slot.value==='exact'?exact:slot):date;
+      field.setAttribute('aria-invalid','true');
+      field.setAttribute('aria-describedby',error.id);
+      field.focus?.();
+      return null;
+    }
+    return draft;
+  };
 }
 
 export async function createLiveFlow({get,current,save,say,node,button,row,card,input,check,action,render,scrollChat}){
@@ -410,6 +473,9 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
       }[f.profile??'other']));
       if(v.technicalCheckRequired)workplace.append(node('small','Специалист проверит техническую возможность и стоимость по адресу.'));
     }
+    const visit=state.mode==='home'&&v.selectedPlan
+      ? visitControls(applicationSection(application,'Когда удобно принять мастера?'),current().visitDraft??={},{node,row,input,button,save})
+      : null;
     const contacts=applicationSection(application,'Контакты');
     const fields=row(contacts,'fields application-contact-fields');
     const name=fieldControl(fields,'contactName','Как к вам обращаться',current().contactName);
@@ -424,13 +490,16 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
     }
     contacts.append(button('Передать специалисту',()=>{
       const agreed=consent.checked;
+      const preferredVisit=agreed&&visit?visit():null;
+      if(agreed&&visit&&!preferredVisit)return;
       return action(async()=>{
         const s=current();
         delete s.ticketError;
         try{
           if(!agreed)throw new Error('Подтвердите данные и передачу заявки.');
           s.ticketRequestId??=crypto.randomUUID();save();
-          const result=await request('ticket',{...credentials(),requestId:s.ticketRequestId,consent:true,contact:{contactName:s.contactName,contact:s.contact}});
+          const result=await request('ticket',{...credentials(),requestId:s.ticketRequestId,consent:true,
+            contact:{contactName:s.contactName,contact:s.contact},visit:preferredVisit});
           s.live.ticket=result.ticket;save();say('Заявка поступила в очередь оператора.');
         }catch(error){
           if(error.name==='AbortError')throw error;
@@ -477,6 +546,10 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
         const plan=ticket.brief.plan;
         const tariff=applicationSection(application,plan.name);
         tariffMetrics(tariff,plan,{node,row});
+      }
+      if(ticket.brief.visit){
+        const visit=applicationSection(application,'Удобное время визита');
+        visit.append(node('p',formatVisit(ticket.brief.visit)),node('small','Менеджер подтвердит время визита.'));
       }
       const name=ticket.brief.company?.name??ticket.brief.equipment?.name;
       if(name){

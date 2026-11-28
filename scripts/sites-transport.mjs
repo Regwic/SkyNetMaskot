@@ -1,4 +1,4 @@
-import {demoHome,plans,routers,validInn,demoCompanies} from './domain.mjs';
+import {demoHome,plans,routers,validInn,demoCompanies,normalizeVisit} from './domain.mjs';
 import {lookupRouter} from './router-check.mjs';
 
 export async function api(path,data){
@@ -13,7 +13,9 @@ export async function api(path,data){
   if(data.kind==='home'){
     const house=demoHome(data.address);
     if(!house?.plans.includes(data.plan)||!Object.hasOwn(routers,data.router))throw new Error('Проверьте тариф и оборудование');
-    record={...record,plan:plans[data.plan],router:data.replace===true?routers.new:lookupRouter(data.routerModel,data.router)};
+    const scheduling=normalizeVisit(data.visit);
+    if(scheduling.error)throw new Error(scheduling.error);
+    record={...record,plan:plans[data.plan],router:data.replace===true?routers.new:lookupRouter(data.routerModel,data.router),visit:scheduling.visit};
   }
   const id=crypto.randomUUID();
   localStorage.setItem('luch-draft-'+id,JSON.stringify(record));

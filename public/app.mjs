@@ -1,9 +1,9 @@
-import {applicationCard,createLiveFlow,tariffMetrics,tariffOptions} from './live.mjs';
+import {applicationCard,createLiveFlow,tariffMetrics,tariffOptions,visitControls} from './live.mjs';
 import {api as transportApi} from './transport.mjs';
 import {revealMessage} from './message-motion.mjs';
 import {appendRouterPhoto} from './router-photo.mjs';
 import {lookupRouter,assessRouter} from './router-check.mjs';
-import {applicationFollowup,answerFromCard,demoHome,hasHouseNumber,plans,routers,recommend,ceiling,homeGreeting,businessGreeting,businessLoad,parseInn,validInn} from './domain.mjs';
+import {applicationFollowup,answerFromCard,demoHome,hasHouseNumber,plans,routers,recommend,ceiling,homeGreeting,businessGreeting,businessLoad,parseInn,validInn,formatVisit} from './domain.mjs';
 const get=id=>document.getElementById(id);
 const node=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;};
 const start={home:homeGreeting,business:businessGreeting};
@@ -308,8 +308,17 @@ function renderHome(p,s){
      if(!replace)option.append(button('Уточнить модель',()=>action(()=>{s.step='router';get('message').value=s.routerModel??'';say('Укажите модель и, если есть, версию с наклейки.');})));
      choices.append(option);
    }
-   p.append(s.step==='compare'?button('Перейти к оформлению',()=>{s.step='home-form';save();render();},'primary'):
-     button('Сохранить черновик',()=>action(()=>draft({kind:'home',address:s.address,plan:s.plan,router:s.replace?'new':s.router,routerModel:s.routerModel,replace:s.replace})),'primary'));
+   if(s.step==='compare'){
+     p.append(button('Перейти к оформлению',()=>{s.step='home-form';save();render();},'primary'));
+   }else{
+     const section=row(application,'application-section');
+     section.append(node('h3','Когда удобно принять мастера?'));
+     const visit=visitControls(section,s.visitDraft??={},{node,row,input,button,save});
+     section.append(button('Сохранить черновик',()=>{
+       const preferredVisit=visit();
+       if(preferredVisit)return action(()=>draft({kind:'home',address:s.address,plan:s.plan,router:s.replace?'new':s.router,routerModel:s.routerModel,replace:s.replace,visit:preferredVisit}));
+     },'primary'));
+   }
  }
 }
 function businessAdvice(s){
@@ -394,6 +403,10 @@ function render(previousApplication=applicationScroll()){
      const tariff=row(application,'application-section');
      tariff.append(node('h3',draft.record.plan.name));
      tariffMetrics(tariff,draft.record.plan,{node,row});
+   }
+   if(draft.record.visit){
+     const visit=row(application,'application-section');
+     visit.append(node('h3','Удобное время визита'),node('p',formatVisit(draft.record.visit)));
    }
    const name=draft.record.router?.name??draft.record.name;
    if(name){

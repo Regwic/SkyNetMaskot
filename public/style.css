@@ -224,6 +224,10 @@ button:disabled,input:disabled,select:disabled{opacity:.6;cursor:wait}
 .application-contact-fields{grid-template-columns:minmax(0,1fr);gap:10px;margin-bottom:8px}
 @container (min-width:420px){.application-contact-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .application-contact-fields label,.application-section .check{font-size:.875rem}
+.application-contact-fields label[hidden]{display:none}
+.application .visit-hint{margin:0 0 12px;color:var(--chat-muted);font-size:.875rem}
+.visit-fields{align-items:start}
+.visit-date button{margin-top:6px}
 .application-section .check{color:var(--chat-muted);margin-bottom:8px}
 .application .application-error{color:var(--chat-error);font-size:.875rem}
 .application-section > .primary{width:100%;min-height:46px}
