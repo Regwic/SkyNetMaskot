@@ -1,14 +1,20 @@
 import {createLiveFlow} from './live.mjs';
 import {api as transportApi} from './transport.mjs';
 import {revealMessage} from './message-motion.mjs';
-import {findAddress,plans,routers,recommend,ceiling} from './domain.mjs';
+import {demoHome,hasHouseNumber,plans,routers,recommend,ceiling} from './domain.mjs';
 const get=id=>document.getElementById(id);
 const node=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;};
 const start={home:'Где подключаем интернет? Напишите улицу и номер дома.',business:'Напишите ИНН компании, и я помогу собрать бриф на подключение.'};
+const homeNeedsPrompt='Сколько вас дома? Бывают параллельные видеозвонки, 4K или загрузки больших игр?';
 const fresh=mode=>({step:mode==='home'?'address':'inn',messages:[['bot',start[mode]]]});
 let states;
 try{states=JSON.parse(localStorage.getItem('luch-v1'));}catch{}
 states??={home:fresh('home'),business:fresh('business')};
+if(states.home.step==='coverage'){
+ const home=states.home;
+ home.step='needs';
+ if(home.messages.at(-1)?.[0]==='bot')home.messages.at(-1)[1]=homeNeedsPrompt;
+}
 const textOnly=new URLSearchParams(location.search).get('compare')==='text';
 let mode='home',busy=false;
 let actionGeneration=0,actionController;
@@ -82,7 +88,7 @@ function activityLabel(){
  if(step==='address')return 'Проверяю адрес';
  if(step==='inn')return 'Ищу компанию';
  if(step==='router')return 'Сравниваю тариф и роутер';
- if(step.endsWith('form')||step==='business-review'||step==='coverage')return 'Сохраняю выбранные условия';
+ if(step.endsWith('form')||step==='business-review')return 'Сохраняю выбранные условия';
  return 'Готовлю ответ';
 }
 function button(text,action,cls){const b=node('button',text);b.type='button';b.className=cls??'';b.onclick=action;return b;}
@@ -129,15 +135,15 @@ async function action(run,description){
  }
 }
 function address(text){
- const s=current(),house=findAddress(text);
- s.address=house?.name??text;
- if(!house && !/\d/.test(text)){say('Укажите номер дома, чтобы я мог проверить адрес.');return;}
- s.step=house?'needs':'coverage';
- say(house?'Адрес найден. '+(house.plans.includes('promo')?'':'Учебная акция по этому адресу недоступна. ' )+'Сколько вас дома? Бывают параллельные видеозвонки, 4K или загрузки больших игр?':'Этого адреса нет в учебной базе. Могу сохранить запрос на проверку подключения.');
+ if(!hasHouseNumber(text)){say('Укажите улицу и номер дома.');return;}
+ const s=current(),house=demoHome(text);
+ s.address=house.name;
+ s.step='needs';
+ say(homeNeedsPrompt);
 }
 function results(){
  const s=current();
- s.offers=recommend(findAddress(s.address),s.needs);
+ s.offers=recommend(demoHome(s.address),s.needs);
  s.plan=s.offers.includes(s.plan)?s.plan:s.offers[0];
  s.step='compare';
 }
@@ -160,7 +166,7 @@ function reset(){
 }
 async function draft(data){
  const s=current();s.draft=await api('draft',data);s.step='done';
- say(data.kind==='coverage'?'Запрос на проверку сохранён.':'Черновик заявки сохранён.');
+ say('Черновик заявки сохранён.');
 }
 async function submit(text){
  if(liveFlow)return liveFlow.submit(text);
@@ -183,9 +189,6 @@ async function submit(text){
  say('Воспользуйтесь действиями в карточке ниже.');
 }
 function renderHome(p,s){
- if(s.step==='coverage'){
-   p.append(button('Сохранить запрос',()=>action(()=>draft({kind:'coverage',address:s.address})),'primary'),button('Уточнить адрес',reset));
- }
  if(s.step==='needs'){
    const r=row(p,'fields');
    const [w,n]=input('Человек дома',1,'number');n.min=1;n.max=30;

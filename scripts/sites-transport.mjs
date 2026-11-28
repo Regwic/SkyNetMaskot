@@ -1,4 +1,4 @@
-import {addresses,plans,routers,validInn,demoCompanies} from './domain.mjs';
+import {demoHome,plans,routers,validInn,demoCompanies} from './domain.mjs';
 
 export async function api(path,data){
   if(path==='interpret')return {};
@@ -10,7 +10,7 @@ export async function api(path,data){
   if(path!=='draft'||!data.address?.trim())throw new Error('Проверьте данные заявки');
   let record={...data};
   if(data.kind==='home'){
-    const house=addresses.find(item=>item.name===data.address);
+    const house=demoHome(data.address);
     if(!house?.plans.includes(data.plan)||!Object.hasOwn(routers,data.router))throw new Error('Проверьте тариф и оборудование');
     record={...record,plan:plans[data.plan],router:routers[data.router]};
   }

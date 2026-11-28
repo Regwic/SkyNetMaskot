@@ -6,7 +6,7 @@ import {pathToFileURL} from 'node:url';
 import {createService} from './lib/service.mjs';
 import {searchAddressDirectory} from './lib/address-directory.mjs';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
-import {addresses,plans,routers,validInn,demoCompanies} from './public/domain.mjs';
+import {demoHome,plans,routers,validInn,demoCompanies} from './public/domain.mjs';
 
 const llm=createYandexAI();
 let servicePromise;
@@ -164,7 +164,7 @@ export async function handler(req,res){
       if(!address || !['home','business','coverage'].includes(data.kind)) return json(res,422,{error:'Укажите адрес'});
       let record={kind:data.kind,address};
       if(data.kind==='home'){
-        const house=addresses.find(a=>a.name===address);
+        const house=demoHome(address);
         if(!house?.plans.includes(data.plan) || !Object.hasOwn(routers,data.router)) return json(res,422,{error:'Проверьте тариф и оборудование'});
         record={...record,plan:plans[data.plan],router:routers[data.router],replace:data.replace===true};
       }

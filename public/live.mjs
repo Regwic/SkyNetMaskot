@@ -40,7 +40,10 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
       try{
         const response=await request('session/read',credentials());
         const last=s.messages.at(-1);
-        if(response.view.next==='addressConfirmed'&&last?.[0]==='bot'&&last[1]==='Проверьте адрес в карточке и подтвердите точку подключения.'){
+        const legacyAddressPrompt=response.view.next==='addressConfirmed'&&last?.[1]==='Проверьте адрес в карточке и подтвердите точку подключения.';
+        const legacyCoveragePrompt=s.live.view?.coverage==='check_required'&&response.view.coverage==='available'&&
+          last?.[1]==='Адреса нет в учебной базе. Подготовил запрос на проверку технической возможности.';
+        if(last?.[0]==='bot'&&(legacyAddressPrompt||(!s.live.ticket&&legacyCoveragePrompt))){
           last[1]=response.view.reply;
         }
         apply(response,{message:false});return;
@@ -202,7 +205,7 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
       const choices=row(p,'choices');
       for(const offer of v.offers)choices.append(button(offer.name+' · '+offer.speed+' Мбит/с',()=>action(()=>update({plan:offer.id})) ,offer.id===f.plan?'primary':''));
       const plan=v.selectedPlan;
-      p.append(node('p',plan.price+' ₽/мес.'+(plan.months?' первые '+plan.months+' мес., затем '+plan.after+' ₽/мес.':'')),node('small','Учебные условия. Покрытие и акции проверены по учебной базе.'));
+      p.append(node('p',plan.price+' ₽/мес.'+(plan.months?' первые '+plan.months+' мес., затем '+plan.after+' ₽/мес.':'')),node('small','Тарифы и доступность показаны в режиме демонстрации.'));
       const cards=row(p,'cards');
       for(const replace of [false,true]){
         const router=routers[replace?'new':f.router];

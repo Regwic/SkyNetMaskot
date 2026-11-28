@@ -22,6 +22,10 @@ function addressKey(value) {
 export function findAddress(value) {
   return addresses.find(a=>a.key===addressKey(value));
 }
+export function demoHome(value) {
+  if(!value?.trim())return undefined;
+  return findAddress(value)??{name:value,plans:['basic','fast','giga']};
+}
 export function suggestAddresses(value) {
   const key=addressKey(value);
   if(key.length<2)return [];
