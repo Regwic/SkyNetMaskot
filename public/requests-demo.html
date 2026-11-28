@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Куда приходят заявки · SkyNet</title>
+  <style>
+    @font-face {
+      font-family: Roboto Condensed;
+      src: url('/skynet-assets/fonts/RobotoCondensed.ttf') format('truetype');
+      font-weight: 100 900;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: Rubik;
+      src: url('/skynet-assets/fonts/Rubik.ttf') format('truetype');
+      font-weight: 300 900;
+      font-display: swap;
+    }
+    :root {
+      color-scheme: light;
+      --green: #6fb316;
+      --dark: #273035;
+      --ink: #222;
+      --gray: #495256;
+      --muted: #a3aaae;
+      --line: #d6d6d6;
+      --surface: #f2f2f2;
+      --heading: 'Roboto Condensed', sans-serif;
+      color: var(--ink);
+      background: var(--surface);
+      font: 400 1rem/1.5 Rubik, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body, h1, h2, h3, p, dl, dd { margin: 0; }
+    h1, h2, h3, .button, .ticket-number, .status { font-family: var(--heading); }
+    a { color: inherit; text-underline-offset: .2em; }
+    a:focus-visible, summary:focus-visible { outline: 3px solid var(--green); outline-offset: 4px; }
+    .shell { width: min(100% - 40px, 1120px); margin-inline: auto; }
+    .site-header { background: #fff; border-bottom: 1px solid var(--line); }
+    .site-header .shell { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 70px; }
+    .site-header img { display: block; width: 84px; height: auto; }
+    .site-header a:last-child { font-family: var(--heading); font-weight: 650; }
+    .layout { display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); gap: clamp(24px, 5vw, 72px); padding-block: clamp(28px, 5vw, 70px); align-items: start; }
+    h1 { max-width: 13ch; font-size: clamp(2.65rem, 5.5vw, 4.8rem); line-height: .98; font-weight: 720; letter-spacing: -.035em; }
+    .lead { margin-top: 16px; max-width: 31ch; color: var(--gray); font-size: clamp(1rem, 1.8vw, 1.2rem); }
+    .route { list-style: none; padding: 0; margin: 26px 0 0; }
+    .route li { position: relative; padding: 0 0 20px 23px; border-left: 1px solid var(--line); }
+    .route li::before { content: ""; position: absolute; width: 11px; height: 11px; top: .45rem; left: -6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 4px var(--surface); }
+    .route li:last-child { border-color: transparent; padding-bottom: 0; }
+    .route h2 { font-size: 1.3rem; line-height: 1.12; margin-bottom: 5px; }
+    .route p, .crm-note { color: var(--gray); }
+    .queue { min-width: 0; margin-top: 5px; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: #fff; box-shadow: 0 14px 34px #00000014; }
+    .queue-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 16px 22px; color: #fff; background: var(--dark); border-bottom: 4px solid var(--green); }
+    .queue-head h2 { font-size: 1.55rem; line-height: 1.1; }
+    .queue-head p { color: #fff; font-size: .875rem; }
+    .ticket { padding: 22px; }
+    .ticket-head { display: flex; align-items: start; justify-content: space-between; gap: 10px; }
+    .ticket h3 { font-size: clamp(1.4rem, 2.7vw, 1.85rem); line-height: 1.12; }
+    .ticket-number { color: var(--gray); font-size: .875rem; margin-top: 3px; }
+    .status { flex: none; padding: 3px 11px; border-radius: 999px; background: var(--green); color: var(--ink); font-size: .875rem; font-weight: 700; }
+    .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 17px 0; }
+    .fact { padding: 9px 12px; border-radius: 7px; background: var(--surface); overflow-wrap: anywhere; }
+    .fact dt { font-family: var(--heading); color: var(--gray); font-size: .875rem; }
+    .fact dd { font-weight: 500; }
+    details { padding-block: 12px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+    summary { width: fit-content; cursor: pointer; font: 700 1rem/1.35 var(--heading); }
+    details p { margin-top: 7px; color: var(--gray); }
+    .access { padding: 15px 22px 20px; border-top: 1px solid var(--line); background: var(--surface); }
+    .button { display: inline-flex; align-items: center; min-height: 44px; padding: 7px 14px; border-radius: 7px; background: var(--green); color: var(--ink); font-weight: 720; text-decoration: none; }
+    .button:hover { text-decoration: underline; }
+    .access p { margin-top: 7px; color: var(--gray); font-size: .875rem; }
+    .crm-note { margin-top: 28px; padding-top: 13px; border-top: 1px solid var(--line); font-size: .875rem; }
+    @media (max-width: 850px) {
+      .layout { grid-template-columns: minmax(0, 1fr); }
+      h1 { max-width: none; }
+      .queue { margin-top: 0; }
+    }
+    @media (max-width: 480px) {
+      .shell { width: calc(100% - 32px); }
+      .facts { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+      .queue-head, .ticket, .access { padding-inline: 15px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell">
+      <a href="/" aria-label="SkyNet, главная"><img src="/skynet-assets/logo.svg" width="205" height="120" alt="SkyNet"></a>
+      <a href="/chat.html">Чат с Арни</a>
+    </div>
+  </header>
+  <main class="shell layout">
+    <div>
+      <h1>Куда приходят заявки</h1>
+      <p class="lead">Из чата с Арни заявка поступает в очередь менеджера SkyNet.</p>
+      <ol class="route">
+        <li>
+          <h2>Клиент отправляет заявку</h2>
+          <p>Проверяет данные, оставляет телефон или email и нажимает «Передать специалисту».</p>
+        </li>
+        <li>
+          <h2>Арни сохраняет заявку</h2>
+          <p>Клиент видит номер заявки, а в кабинете менеджера появляется карточка со статусом «Новая».</p>
+        </li>
+        <li>
+          <h2>Менеджер берёт заявку в работу</h2>
+          <p>Открывает карточку, проверяет детали подключения, связывается с клиентом и обновляет статус заявки.</p>
+        </li>
+      </ol>
+      <p class="crm-note">При подключённом вебхуке заявка также передаётся в CRM.</p>
+    </div>
+    <section class="queue" aria-labelledby="queue-title">
+      <header class="queue-head">
+        <h2 id="queue-title">Очередь менеджера</h2>
+        <p>Пример заявки</p>
+      </header>
+      <article class="ticket">
+        <header class="ticket-head">
+          <div>
+            <h3>Подключение для бизнеса</h3>
+            <p class="ticket-number">№ 0142</p>
+          </div>
+          <span class="status">Новая</span>
+        </header>
+        <dl class="facts">
+          <div class="fact"><dt>Компания</dt><dd>ООО «Магазин Пример»</dd></div>
+          <div class="fact"><dt>Сфера деятельности</dt><dd>Розничная торговля</dd></div>
+          <div class="fact"><dt>Адрес подключения</dt><dd>ул. Примерная, 12</dd></div>
+          <div class="fact"><dt>Контакт</dt><dd>demo@skynet.example</dd></div>
+        </dl>
+        <details open>
+          <summary>Детали заявки</summary>
+          <p>Подключить 4 кассы и рабочие компьютеры. Проверить возможность отдельной сети Wi-Fi для посетителей.</p>
+        </details>
+      </article>
+      <div class="access">
+        <a class="button" href="/specialist.html">Открыть кабинет менеджера</a>
+        <p>Для входа в рабочую очередь нужен ключ оператора.</p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -17,7 +17,7 @@ async function getService(){
   if(!servicePromise)servicePromise=createRuntimeStore().then(store=>createService({store,llm})).catch(error=>{servicePromise=undefined;throw error;});
   return servicePromise;
 }
-const files={'/':'index.html','/chat.html':'chat.html','/images/arni-home.webp':'images/arni-home.webp','/page-shell.js':'page-shell.js','/page-shell.css':'page-shell.css','/live.mjs':'live.mjs','/runtime-config.js':'runtime-config.js','/specialist.html':'specialist.html','/specialist.mjs':'specialist.mjs','/style.css':'style.css','/app.mjs':'app.mjs','/message-motion.mjs':'message-motion.mjs','/router-photo.mjs':'router-photo.mjs','/router-check.mjs':'router-check.mjs','/router-specs-data.mjs':'router-specs-data.mjs','/domain.mjs':'domain.mjs','/transport.mjs':'transport.mjs'};
+const files={'/':'index.html','/chat.html':'chat.html','/images/arni-home.webp':'images/arni-home.webp','/page-shell.js':'page-shell.js','/page-shell.css':'page-shell.css','/live.mjs':'live.mjs','/runtime-config.js':'runtime-config.js','/specialist.html':'specialist.html','/specialist.mjs':'specialist.mjs','/requests-demo.html':'requests-demo.html','/style.css':'style.css','/app.mjs':'app.mjs','/message-motion.mjs':'message-motion.mjs','/router-photo.mjs':'router-photo.mjs','/router-check.mjs':'router-check.mjs','/router-specs-data.mjs':'router-specs-data.mjs','/domain.mjs':'domain.mjs','/transport.mjs':'transport.mjs'};
 const types={html:'text/html',css:'text/css',mjs:'text/javascript',js:'text/javascript',css:'text/css',svg:'image/svg+xml',webp:'image/webp',jpg:'image/jpeg',png:'image/png',ttf:'font/ttf'};
 
 function json(res,status,data) {
