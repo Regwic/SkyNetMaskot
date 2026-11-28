@@ -282,7 +282,7 @@ function renderHome(p,s){
    },'Собираю карточку заявки')});
  }
  if(s.step==='compare'||s.step==='home-form'){
-   const application=applicationCard(p,node,{key:s.step,title:s.step==='compare'?'Что подойдёт для дома':'Заявка на подключение',category:'Домашний интернет',address:s.address});
+   const application=applicationCard(p,node,{key:s.step,title:s.step==='compare'?'Что подойдёт для дома':'Заявка на подключение',address:s.address});
    p=row(application,'application-section');
    const plan=plans[s.plan];
    const heading=row(p,'application-tariff-heading');
@@ -301,10 +301,10 @@ function renderHome(p,s){
      const r=replace?routers.new:assessment.own, speed=ceiling(plan,r);
      const details=replace?'Порты поддерживают скорость тарифа.':assessment.message;
      const chart=node('meter');chart.max=plan.speed;chart.value=speed??0;chart.setAttribute('aria-label','Предел скорости по кабелю');
-     const option=card(replace?'Заменить роутер':'Оставить свой роутер',node('p',r.name),node('p',details),
+     const option=card(r.name,node('p',details),
        node('p',replace?'+ '+r.price+' ₽ за оборудование':'Без доплаты за оборудование'),
-       button(s.replace===replace?'Выбрано':'Выбрать',()=>{s.replace=replace;save();render();},s.replace===replace?'primary':''));
-     if(!textOnly&&speed!==null)option.insertBefore(chart,option.children[3]);
+       button(s.replace===replace?'Выбрано':replace?'Заменить роутер':'Оставить свой роутер',()=>{s.replace=replace;save();render();},s.replace===replace?'primary':''));
+     if(!textOnly&&speed!==null)option.insertBefore(chart,option.lastElementChild);
      if(!replace)option.append(button('Уточнить модель',()=>action(()=>{s.step='router';get('message').value=s.routerModel??'';say('Укажите модель и, если есть, версию с наклейки.');})));
      choices.append(option);
    }
@@ -355,8 +355,9 @@ function renderBusiness(p,s){
    }),'primary'));
  }
  if(s.step==='business-review'){
-   const application=applicationCard(p,node,{key:s.step,title:'Бриф на подключение',category:s.name,address:s.address});
+   const application=applicationCard(p,node,{key:s.step,title:'Бриф на подключение',address:s.address});
    p=row(application,'application-section');
+   p.append(node('h3',s.name));
    p.append(node('p',[s.sector,s.area&&s.area+' м²',s.zones].filter(Boolean).join(' · ')));
    const [w,f]=check('Час пик',s.peak);f.onchange=()=>{s.peak=f.checked;save();render();};p.append(w,node('p',businessAdvice(s)),node('small','Доступность и стоимость уточнит SkyNet.'));
    p.append(row(p,'choices'));p.lastChild.append(button('Изменить данные',()=>{s.step='business-fields';save();render();}),
@@ -385,7 +386,7 @@ function render(previousApplication=applicationScroll()){
  p.replaceChildren();p.className='panel';p.dataset.step=s.step;
  if(!liveFlow&&s.step==='done'){
    const draft=s.draft;
-   const application=applicationCard(p,node,{key:mode+'-draft',title:'Черновик сохранён',category:mode==='home'?'Домашний интернет':'Интернет для бизнеса',address:draft.record.address});
+   const application=applicationCard(p,node,{key:mode+'-draft',title:'Черновик сохранён',address:draft.record.address});
    const details=row(application,'application-section');
    const reference=row(details,'application-reference');
    reference.append(node('span','Номер черновика'),node('strong',draft.id));

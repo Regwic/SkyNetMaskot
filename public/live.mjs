@@ -2,21 +2,19 @@ import {plans,routers,ceiling,findAddress,suggestAddresses,hasHouseNumber,homeGr
 import {lookupRouter,assessRouter} from './router-check.mjs';
 import {appendRouterPhoto} from './router-photo.mjs';
 
-export function applicationCard(parent,node,{key,title,category,address,status}){
+export function applicationCard(parent,node,{key,title,address,status}){
   const article=node('article'),header=node('header');
   article.className='application';article.dataset.application=key;
   if(key.endsWith('-review')||key==='compare'||key==='home-form')article.className+=' application-review';
   if(key.endsWith('-done')||key.endsWith('-draft'))article.className+=' application-receipt';
   header.className='application-head';
-  const context=node('div'),label=node('span',category);
-  context.className='application-context';context.append(label);
-  if(status){
-    const badge=node('span',status);badge.className='application-status';context.append(badge);
-  }
   const heading=node('h2',title);heading.id='application-title';
   article.setAttribute('aria-labelledby',heading.id);
-  header.append(context,heading);
+  header.append(heading);
   if(address)header.append(node('p',address));
+  if(status){
+    const badge=node('span',status);badge.className='application-status';header.append(badge);
+  }
   article.append(header);parent.append(article);
   return article;
 }
@@ -298,7 +296,7 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
     const f=state.fields,company=state.company,found=Boolean(company?.name&&!company.manual);
     const assessment=state.view.business??{};
     const application=applicationCard(p,node,{key:'business-company',title:'Проверьте компанию',
-      category:company?.demo?'Учебные данные':found?'Сведения из открытого реестра':'Реквизиты для заявки',address:company?.name??''});
+      address:company?.name});
     const details=applicationSection(application);
     const statuses={ACTIVE:'Действующая',LIQUIDATING:'В процессе ликвидации',LIQUIDATED:'Ликвидирована',BANKRUPT:'Банкротство',REORGANIZING:'В процессе реорганизации'};
     const date=company?.registrationDate?new Date(company.registrationDate+'T00:00:00Z'):null;
@@ -366,7 +364,7 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
   function review(p,state){
     const f=state.fields,v=state.view;
     const application=applicationCard(p,node,{key:state.mode+'-review',title:'Проверьте заявку',
-      category:state.mode==='business'?'Интернет для бизнеса':'Домашний интернет',address:f.address});
+      address:f.address});
     if(state.mode==='home'&&v.offers.length){
       const plan=v.selectedPlan;
       const tariff=applicationSection(application);
@@ -383,9 +381,10 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
         const router=replace?routers.new:assessment.own;
         const limit=ceiling(plan,router);
         const selected=Boolean(f.replace)===replace;
-        const choose=button(selected?'Выбрано':'Выбрать',()=>action(()=>update({replace})));
+        const label=replace?'Заменить роутер':'Оставить свой роутер';
+        const choose=button(selected?'Выбрано':label,()=>action(()=>update({replace})));
         choose.className='application-option';choose.setAttribute('aria-pressed',String(selected));
-        const choice=card(replace?'Заменить роутер':'Оставить свой',node('p',router.name),
+        const choice=card(router.name,
           node('p',limit===null?assessment.message:'До '+limit+' Мбит/с по кабелю'),
           node('p',replace?'+ '+router.price+' ₽ за оборудование':'Без доплаты за оборудование'));
         if(limit!==null){const meter=node('meter');meter.max=plan.speed;meter.value=limit;meter.setAttribute('aria-label','Предел по кабелю');choice.append(meter);}
@@ -470,7 +469,7 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
       const ticket=state.ticket;
       const delivered=ticket.delivery?.status==='delivered';
       const application=applicationCard(p,node,{key:state.mode+'-done',title:'Заявка сохранена',
-        category:ticket.brief.subject,address:ticket.brief.address,status:delivered?'Передана специалисту':'В очереди'});
+        address:ticket.brief.address,status:delivered?'Передана специалисту':'В очереди'});
       const receipt=applicationSection(application);
       const reference=row(receipt,'application-reference');
       reference.append(node('span','Номер заявки'),node('strong',ticket.id));
