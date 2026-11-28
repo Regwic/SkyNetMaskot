@@ -10,14 +10,21 @@
   <section class="hero" id="assistant">
     <div class="wrap">
       <header class="intro-card" id="mascot">
-        <img class="hero-art" src="/images/arni-home.webp" width="1448" height="1086" alt="" fetchpriority="high">
-        <h1>Привет,<br>я Арни<span>.</span></h1>
-        <p class="lead" id="intro">Подберу тариф для дома и проверю ваш роутер.</p>
-        <ol class="intro-steps" id="intro-steps" aria-label="Этапы подбора">
-          <li aria-current="step">Адрес подключения</li>
-          <li>Задачи и устройства</li>
-          <li>Роутер и оборудование</li>
-        </ol>
+        <div class="intro-copy">
+          <h1>Привет, я <span>Арни.</span></h1>
+          <p class="lead" id="intro">Подберу тариф для дома и проверю ваш роутер.</p>
+        </div>
+        <div class="intro-visual">
+          <img class="hero-art" src="/images/arni-home.webp" width="1448" height="1086" alt="" fetchpriority="high">
+        </div>
+        <div class="intro-progress">
+          <h2 id="intro-progress-title">Этапы подбора</h2>
+          <ol class="intro-steps" id="intro-steps" aria-labelledby="intro-progress-title">
+            <li aria-current="step">Адрес подключения</li>
+            <li>Задачи и устройства</li>
+            <li>Роутер и оборудование</li>
+          </ol>
+        </div>
       </header>
       <div class="chat" role="region" aria-label="Чат с Арни">
         <div class="chat-header">
