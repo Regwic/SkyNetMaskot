@@ -20,6 +20,9 @@ const fresh=mode=>({step:mode==='home'?'address':'inn',messages:[['bot',start[mo
 let states;
 try{states=JSON.parse(localStorage.getItem('luch-v1'));}catch{}
 states??={home:fresh('home'),business:fresh('business')};
+for(const message of states.business.messages){
+ if(message[0]==='bot')message[1]=message[1].replace(/(Какая площадь помещения в квадратных метрах\?) Можно загрузить планировку\./u,'$1');
+}
 const firstHomeMessage=states.home.messages[0];
 if(firstHomeMessage?.[0]==='bot'&&[
  'Где подключаем интернет? Напишите улицу и номер дома.',

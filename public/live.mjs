@@ -549,7 +549,6 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
       if(field.value==='')throw new Error('Заполните поле.');
       await update({[next]:value});
     }),'primary'));
-    if(['area','zones'].includes(next)&&!config.visionConfigured)controls.append(node('small','Распознавание планировок ещё не настроено. Площадь и зоны можно указать вручную.'));
     if(['area','zones'].includes(next)&&config.visionConfigured){
       const [wrap,file]=input('Или загрузите планировку PNG/JPEG','','file');file.accept='image/png,image/jpeg';controls.append(wrap);
       file.onchange=()=>{
