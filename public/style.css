@@ -261,7 +261,6 @@ button:disabled,input:disabled,select:disabled{opacity:.6;cursor:wait}
 .application-tariff-heading{margin-bottom:12px}
 .application-tariff-heading button{padding-inline:10px;font-size:.8125rem}
 .application .tariff-metrics{padding:10px 12px;border:1px solid #e2eddf;border-radius:12px;background:#f5f9f3}
-.application .tariff-metrics + small{display:block;margin-top:9px}
 .application .application-equipment .card{padding:13px;border-radius:12px}
 .application .application-equipment .card:has(.application-option[aria-pressed=true]){box-shadow:inset 0 0 0 1px #a4c68f}
 .panel .application-contact-fields input{background:#f8faf8}

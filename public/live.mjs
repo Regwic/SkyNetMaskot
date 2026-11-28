@@ -356,7 +356,6 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
         current().editingPlan=true;render();scrollChat(true);
       }));
       tariffMetrics(tariff,plan,{node,row});
-      tariff.append(node('small','Тарифы и доступность показаны в режиме демонстрации.'));
       const assessment=v.routerCheck??assessRouter(plan,lookupRouter(f.routerModel,f.router),[]);
       const equipment=applicationSection(application,'Роутер');
       const cards=row(equipment,'cards application-equipment');
@@ -380,7 +379,6 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
         }));
         cards.append(choice);
       }
-      equipment.append(node('small','Скорость Wi-Fi зависит от устройства, расстояния и помех.'));
     }
     if(state.mode==='business'){
       const workplace=applicationSection(application,f.name);

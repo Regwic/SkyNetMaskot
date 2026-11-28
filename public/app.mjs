@@ -285,7 +285,6 @@ function renderHome(p,s){
    const heading=row(p,'application-tariff-heading');
    heading.append(node('h3',plan.name),button('Изменить тариф',()=>{s.step='choose-plan';save();render();scrollChat(true);}));
    tariffMetrics(p,plan,{node,row});
-   p.append(node('small','Тарифы и доступность показаны в режиме демонстрации.'));
    if(s.step==='compare'&&!textOnly){
      const options=row(p,'choices');
      for(const [key,label] of [['calls','Созвоны'],['video','4K'],['games','Большие игры']]){
