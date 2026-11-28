@@ -1,7 +1,41 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Заявки · Луч</title>
-<style>body{margin:0;background:#f4f6f2;color:#263b30;font:16px/1.5 system-ui}main{max-width:1000px;margin:40px auto;padding:0 20px}h1{margin-bottom:8px}input,button,select{font:inherit;padding:10px;border:1px solid #bac9b4;border-radius:6px}button{cursor:pointer;background:#d7edbe}article{background:white;border:1px solid #dbe5d4;padding:20px;margin:20px 0;border-radius:12px}h2{margin-top:0}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}#status{min-height:24px}.toolbar{display:flex;gap:8px;flex-wrap:wrap}label{display:grid;gap:4px}small{color:#52634f}</style></head><body>
-<main><h1>Заявки специалисту</h1><p>Проверьте факты, уточнения и описание заявки перед обработкой.</p>
-<form id="login" class="toolbar"><label>Ключ специалиста<input type="password" id="token" required autocomplete="off"></label><button>Открыть очередь</button></form>
-<p id="status" role="status"></p><div id="tickets"></div></main>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow"><title>Заявки оператору · Луч</title>
+<style>
+:root{color-scheme:light;background:#f4f7f2;color:#1c2c23;font:16px/1.5 system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0}main{max-width:920px;margin:32px auto;padding:0 20px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(1.8rem,5vw,2.5rem);letter-spacing:-.035em}
+h2{font-size:1.2rem}h3{font-size:1rem}.hint,small,dt{color:#506158}
+header{margin-bottom:20px}label{display:grid;gap:4px}
+button,input,select{min-height:44px;padding:8px 12px;font:inherit;color:inherit;border:1px solid #c2d1c3;border-radius:8px;background:#fff}
+button{cursor:pointer}button:disabled,select:disabled{opacity:.6;cursor:wait}
+.primary{color:white;background:#2d5d1c;border-color:#2d5d1c;font-weight:650}
+a{color:#285a1a;text-underline-offset:3px}
+:focus-visible{outline:2px solid #438525;outline-offset:2px}
+.toolbar,.ticket-head,.ticket-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.toolbar label{flex:1 1 235px}.toolbar{align-items:end}#controls .actions{margin-inline-start:auto}
+#status{margin:16px 0;min-height:24px}#status[data-error]{color:#8a3a25}
+.ticket{padding:18px;margin:12px 0;background:#fff;border:1px solid #dce6dc;border-radius:14px;overflow-wrap:anywhere}
+.ticket-head{justify-content:space-between}.ticket[data-status="new"]{border-color:#a3c08e}
+.badge{border-radius:20px;padding:4px 10px;background:#edf2ed;color:#3b5240;font-size:.8125rem;font-weight:650}
+.ticket[data-status="new"] .badge{background:#e1f0d6;color:#2b541f}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;margin:14px 0}
+dt{font-size:.8125rem}dd{margin:0;font-weight:550}
+details{margin:12px 0;padding:10px 12px;background:#f6f8f5;border-radius:8px}
+summary{cursor:pointer;font-weight:550}details p{margin:8px 0;white-space:pre-wrap}
+details ul{margin:8px 0;padding-inline-start:20px}
+.ticket-actions{align-items:end;margin-top:12px}.ticket-actions label{font-size:.875rem}
+[hidden]{display:none!important}
+@media(max-width:500px){main{margin:20px auto;padding:0 14px}.ticket{padding:14px}}
+</style></head><body>
+<main>
+  <header><h1>Заявки оператору</h1><p class="hint">Новые заявки клиентов появляются здесь автоматически.</p></header>
+  <form id="login" class="toolbar"><label>Ключ оператора<input type="password" id="token" required autocomplete="off"></label><button class="primary">Открыть очередь</button></form>
+  <div id="controls" class="toolbar" hidden>
+    <strong id="counts"></strong>
+    <div class="toolbar actions"><button type="button" id="refresh">Обновить</button><button type="button" id="logout">Выйти</button></div>
+  </div>
+  <p id="status" role="status"></p>
+  <section id="tickets" aria-label="Входящие заявки"></section>
+</main>
 <script src="/runtime-config.js"></script><script type="module" src="/specialist.mjs"></script></body></html>

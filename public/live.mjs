@@ -294,7 +294,7 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
           if(!agreed)throw new Error('Подтвердите данные и передачу заявки.');
           s.ticketRequestId??=crypto.randomUUID();save();
           const result=await request('ticket',{...credentials(),requestId:s.ticketRequestId,consent:true,contact:{contactName:s.contactName,contact:s.contact}});
-          s.live.ticket=result.ticket;save();say('Заявка сохранена.');
+          s.live.ticket=result.ticket;save();say('Заявка поступила в очередь оператора.');
         }catch(error){
           if(error.name==='AbortError')throw error;
           s.ticketError=error.message;
