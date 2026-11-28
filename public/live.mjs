@@ -1,4 +1,5 @@
-import {plans,routers,findAddress,suggestAddresses,hasHouseNumber} from './domain.mjs';
+import {plans,routers,ceiling,findAddress,suggestAddresses,hasHouseNumber} from './domain.mjs';
+import {lookupRouter,assessRouter} from './router-check.mjs';
 import {appendRouterPhoto} from './router-photo.mjs';
 export async function createLiveFlow({get,current,save,say,node,button,row,card,input,check,action,render,scrollChat}){
   const base=(window.LUCH_API_BASE||'').replace(/\/$/,'');
@@ -208,15 +209,22 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
       for(const offer of v.offers)choices.append(button(offer.name+' · '+offer.speed+' Мбит/с',()=>action(()=>update({plan:offer.id})) ,offer.id===f.plan?'primary':''));
       const plan=v.selectedPlan;
       p.append(node('p',plan.price+' ₽/мес.'+(plan.months?' первые '+plan.months+' мес., затем '+plan.after+' ₽/мес.':'')),node('small','Тарифы и доступность показаны в режиме демонстрации.'));
+      const assessment=v.routerCheck??assessRouter(plan,lookupRouter(f.routerModel,f.router),[]);
       const cards=row(p,'cards');
       for(const replace of [false,true]){
-        const router=routers[replace?'new':f.router];
-        if(!router)continue;
-        const limit=router.wan?Math.min(plan.speed,router.wan,router.lan):null;
+        if(replace&&assessment.recommendation!=='replace'&&!f.replace)continue;
+        const router=replace?routers.new:assessment.own;
+        const limit=ceiling(plan,router);
         const choice=card(replace?'Заменить роутер':'Оставить свой',node('p',router.name),
-          node('p',limit===null?'Модель нужно уточнить':'По кабелю до '+limit+' Мбит/с по характеристикам портов'),
+          node('p',replace?'Порты поддерживают скорость тарифа.':assessment.message),
           node('p',replace?'+ '+router.price+' ₽ за оборудование':'Без доплаты за оборудование'),
           button(Boolean(f.replace)===replace?'Выбрано':'Выбрать',()=>action(()=>update({replace})),Boolean(f.replace)===replace?'primary':''));
+        if(router.source){
+          const source=node('a',router.sourceLabel);source.href=router.source;source.target='_blank';source.rel='noopener noreferrer';choice.append(source);
+        }
+        if(!replace)choice.append(button('Уточнить модель',()=>{
+          current().editingRouter=true;render();scrollChat(true);
+        }));
         if(limit!==null){const meter=node('meter');meter.max=plan.speed;meter.value=limit;meter.setAttribute('aria-label','Предел по кабелю');choice.append(meter);}
         cards.append(choice);
       }
@@ -243,6 +251,26 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
       },'Составляю заявку специалисту');
     },'primary'));
   }
+  function routerControl(controls,state){
+    const s=current(),field=fieldControl(controls,'routerModel','Модель роутера или «не знаю»',s.routerModelDraft??state.fields.routerModel);
+    field.enterKeyHint='go';field.maxLength=120;
+    field.oninput=()=>{s.routerModelDraft=field.value;};
+    const verify=button('Продолжить',()=>action(async()=>{
+      const model=field.value.trim();
+      if(!model)throw new Error('Укажите модель или напишите «не знаю».');
+      await update({routerModel:model});
+      delete s.routerModelDraft;delete s.editingRouter;save();
+    },'Проверяю модель и скорость роутера'),'primary');
+    field.onkeydown=event=>{if(event.key==='Enter'&&!event.isComposing){event.preventDefault();verify.click();}};
+    controls.append(verify);
+    appendRouterPhoto(controls,{node,button,action,say,
+      beforePhoto:()=>{s.routerModelDraft=field.value;},
+      onModel:model=>{
+        s.routerModelDraft=model;
+        say('На наклейке: '+model+'. Проверьте модель и нажмите «Продолжить».');
+      }
+    });
+  }
   function renderPanel(p){
     cancelAddressLookup();
     const state=current().live;
@@ -256,7 +284,17 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
       p.append(button('Новый подбор',()=>action(async()=>{delete current().live;await ensure(state.mode);render();})));
       return;
     }
-    if(v.ready){review(p,state);return;}
+    if(v.ready){
+      if(current().editingRouter){
+        p.dataset.step='routerModel';
+        const controls=row(p,'fields');
+        routerControl(controls,state);
+        controls.append(button('Вернуться к предложению',()=>{
+          delete current().editingRouter;delete current().routerModelDraft;save();render();scrollChat(true);
+        }));
+      }else review(p,state);
+      return;
+    }
 
     const controls=row(p,'fields');
     const next=v.next;
@@ -276,9 +314,10 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
     if(next==='profile'){
       for(const [value,label] of [['restaurant','Ресторан'],['studio','Студия'],['other','Другое']])controls.append(button(label,()=>action(()=>update({profile:value}))));return;
     }
-    const labels={name:'Название компании или ИНН',people:'Человек дома',first:f.profile==='restaurant'?'Гостей в Wi-Fi в час пик':'Рабочих мест',second:f.profile==='restaurant'?'Касс и терминалов':'Одновременных отправок больших файлов',area:'Площадь, м²',zones:'Зоны помещения',routerModel:'Модель роутера или «не знаю»'};
+    if(next==='routerModel'){routerControl(controls,state);return;}
+    const labels={name:'Название компании или ИНН',people:'Человек дома',first:f.profile==='restaurant'?'Гостей в Wi-Fi в час пик':'Рабочих мест',second:f.profile==='restaurant'?'Касс и терминалов':'Одновременных отправок больших файлов',area:'Площадь, м²',zones:'Зоны помещения'};
     const numeric=['people','first','second','area'].includes(next);
-    const field=fieldControl(controls,next,labels[next]||next,next==='routerModel'?(current().routerModelDraft??f[next]):f[next],numeric?'number':'text');
+    const field=fieldControl(controls,next,labels[next]||next,f[next],numeric?'number':'text');
     field.enterKeyHint='go';
     field.onkeydown=event=>{
       if(event.key==='Enter'&&!event.isComposing){event.preventDefault();controls.querySelector('button.primary')?.click();}
@@ -288,17 +327,7 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
       const value=numeric?Number(field.value):field.value.trim();
       if(field.value==='')throw new Error('Заполните поле.');
       await update({[next]:value});
-      if(next==='routerModel'){delete current().routerModelDraft;save();}
     }),'primary'));
-    if(next==='routerModel'){
-      appendRouterPhoto(controls,{node,button,action,say,
-        beforePhoto:()=>{current().routerModelDraft=field.value;},
-        onModel:model=>{
-          current().routerModelDraft=model;
-          say('На наклейке: '+model+'. Проверьте модель и нажмите «Продолжить».');
-        }
-      });
-    }
     if(['area','zones'].includes(next)&&!config.visionConfigured)controls.append(node('small','Распознавание планировок ещё не настроено. Площадь и зоны можно указать вручную.'));
     if(['area','zones'].includes(next)&&config.visionConfigured){
       const [wrap,file]=input('Или загрузите планировку PNG/JPEG','','file');file.accept='image/png,image/jpeg';controls.append(wrap);

@@ -15,6 +15,7 @@ button:disabled,input:disabled,select:disabled{opacity:.6;cursor:wait}
 .panel .card{flex:1;min-width:180px;background:#fff;color:#333;border-radius:6px;padding:16px}
 .card p{color:#5d6870;font-size:18px}
 .card button{color:var(--slate);border-color:#bac5b1}
+.card a{display:block;margin-top:12px;color:#365f15;font-size:1rem;text-decoration:underline}
 .panel .primary,.card .primary{background:var(--g);color:#10200a;border-color:var(--g);font-weight:700}
 .card meter{width:100%;height:16px;accent-color:var(--g)}
 .fields{display:grid;gap:10px}

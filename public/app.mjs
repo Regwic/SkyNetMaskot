@@ -2,6 +2,7 @@ import {createLiveFlow} from './live.mjs';
 import {api as transportApi} from './transport.mjs';
 import {revealMessage} from './message-motion.mjs';
 import {appendRouterPhoto} from './router-photo.mjs';
+import {lookupRouter,assessRouter} from './router-check.mjs';
 import {demoHome,hasHouseNumber,plans,routers,recommend,ceiling} from './domain.mjs';
 const get=id=>document.getElementById(id);
 const node=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;};
@@ -144,7 +145,10 @@ function address(text){
 }
 function results(){
  const s=current();
- s.offers=recommend(demoHome(s.address),s.needs);
+ const house=demoHome(s.address);
+ s.offers=recommend(house,s.needs);
+ const assessment=assessRouter(plans[s.offers[0]],lookupRouter(s.routerModel,s.router),house.plans);
+ if(assessment?.slowerPlanId&&!s.offers.includes(assessment.slowerPlanId))s.offers.push(assessment.slowerPlanId);
  s.plan=s.offers.includes(s.plan)?s.plan:s.offers[0];
  s.step='compare';
 }
@@ -152,9 +156,9 @@ function needs(data){
  const s=current();s.needs=data;s.step='router';
  say('Какая модель роутера? Пришлите фото наклейки с обратной стороны или введите модель. Если не знаете, так и напишите.');
 }
-function setRouter(id){
- const s=current();s.router=id;s.replace=false;results();
- say(id==='unknown'?'Модель нужно уточнить. Её обычно пишут на наклейке снизу. Пока покажу варианты с отметкой о проверке.':'Сравним, что изменится, если оставить ваш роутер или выбрать замену.');
+function setRouter(model){
+ const s=current();s.routerModel=model;s.router=lookupRouter(model).id;s.replace=false;results();
+ say(assessRouter(plans[s.plan],lookupRouter(model),demoHome(s.address).plans).message);
 }
 function reset(){
  actionGeneration++;
@@ -178,7 +182,7 @@ async function submit(text){
    const parsed=await api('interpret',{text}).catch(error=>{if(error.name==='AbortError')throw error;return {};});
    return needs({people:Math.min(30,people),calls:/звон|созвон/i.test(text),video:/4k|4к|uhd/i.test(text),games:/скач|тяж[её]л.*игр/i.test(text),...parsed});
  }
- if(s.step==='router')return setRouter(/841/i.test(text)?'old':/wr3000/i.test(text)?'new':'unknown');
+ if(s.step==='router')return setRouter(text.slice(0,120));
  if(s.step==='inn'){
    const inn=text.match(/(?<!\d)\d{10}(?!\d)/)?.[0];
    if(!inn){say('Введите десятизначный ИНН юрлица.');return;}
@@ -197,7 +201,7 @@ function renderHome(p,s){
    r.append(w,...options.map(([label])=>label),button('Подобрать тариф',()=>action(()=>needs({people:Math.min(30,Math.max(1,Number(n.value)||1)),calls:options[0][1].checked,video:options[1][1].checked,games:options[2][1].checked}))));
  }
  if(s.step==='router'){
-   for(const [id,r] of Object.entries(routers))p.append(button(r.name,()=>action(()=>setRouter(id))));
+   for(const [id,r] of Object.entries(routers))p.append(button(r.name,()=>action(()=>setRouter(id==='unknown'?'не знаю':r.name))));
    appendRouterPhoto(p,{node,button,action,say,onModel:model=>{
      get('message').value=model;
      say('На наклейке: '+model+'. Проверьте модель и отправьте сообщение.');
@@ -220,20 +224,21 @@ function renderHome(p,s){
      }
    }
    const choices=row(p,textOnly?'fields':'cards');
+   const assessment=assessRouter(plan,lookupRouter(s.routerModel,s.router),demoHome(s.address).plans);
    for(const replace of [false,true]){
-     if(replace&&s.router==='new')continue;
-     const r=routers[replace?'new':s.router], speed=ceiling(plan,r), limit=speed!==null&&speed<plan.speed;
-     const details=speed===null?'Скорость по кабелю и Wi-Fi требует проверки.':'Кабель до '+speed+' Мбит/с по характеристикам портов. '+(limit?'Роутер ограничивает тариф.':'Порты поддерживают скорость тарифа.');
-     const wifi=r.wifi?'Wi-Fi: '+r.wifi+'. '+(r.wan<plan.speed?'Входной порт ограничивает доступ в интернет до '+r.wan+' Мбит/с. ':'')+'Скорость зависит от устройства и условий.':'';
+     if(replace&&assessment.recommendation!=='replace'&&!s.replace)continue;
+     const r=replace?routers.new:assessment.own, speed=ceiling(plan,r);
+     const details=replace?'Порты поддерживают скорость тарифа.':assessment.message;
      const chart=node('meter');chart.max=plan.speed;chart.value=speed??0;chart.setAttribute('aria-label','Предел скорости по кабелю');
-     const option=card(replace?'Заменить роутер':'Оставить свой роутер',node('p',r.name),node('p',details),node('p',wifi),
+     const option=card(replace?'Заменить роутер':'Оставить свой роутер',node('p',r.name),node('p',details),
        node('p',replace?'+ '+r.price+' ₽ за оборудование':'Без доплаты за оборудование'),
        button(s.replace===replace?'Выбрано':'Выбрать',()=>{s.replace=replace;save();render();},s.replace===replace?'primary':''));
      if(!textOnly&&speed!==null)option.insertBefore(chart,option.children[3]);
+     if(!replace)option.append(button('Уточнить модель',()=>action(()=>{s.step='router';get('message').value=s.routerModel??'';say('Укажите модель и, если есть, версию с наклейки.');})));
      choices.append(option);
    }
    p.append(s.step==='compare'?button('Перейти к оформлению',()=>{s.step='home-form';save();render();},'primary'):
-     button('Сохранить черновик',()=>action(()=>draft({kind:'home',address:s.address,plan:s.plan,router:s.replace?'new':s.router,replace:s.replace})),'primary'));
+     button('Сохранить черновик',()=>action(()=>draft({kind:'home',address:s.address,plan:s.plan,router:s.replace?'new':s.router,routerModel:s.routerModel,replace:s.replace})),'primary'));
  }
 }
 const profiles={restaurant:'Ресторан или кафе',studio:'Дизайн-студия',other:'Другая площадка'};

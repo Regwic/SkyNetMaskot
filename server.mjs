@@ -8,6 +8,7 @@ import {routerOcrAssets} from './scripts/router-ocr-assets.mjs';
 import {searchAddressDirectory} from './lib/address-directory.mjs';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {demoHome,plans,routers,validInn,demoCompanies} from './public/domain.mjs';
+import {lookupRouter} from './public/router-check.mjs';
 
 const llm=createYandexAI();
 let servicePromise;
@@ -15,7 +16,7 @@ async function getService(){
   if(!servicePromise)servicePromise=createRuntimeStore().then(store=>createService({store,llm})).catch(error=>{servicePromise=undefined;throw error;});
   return servicePromise;
 }
-const files={'/':'index.html','/chat.html':'chat.html','/page-shell.js':'page-shell.js','/page-shell.css':'page-shell.css','/live.mjs':'live.mjs','/runtime-config.js':'runtime-config.js','/specialist.html':'specialist.html','/specialist.mjs':'specialist.mjs','/style.css':'style.css','/app.mjs':'app.mjs','/message-motion.mjs':'message-motion.mjs','/router-photo.mjs':'router-photo.mjs','/domain.mjs':'domain.mjs','/transport.mjs':'transport.mjs'};
+const files={'/':'index.html','/chat.html':'chat.html','/page-shell.js':'page-shell.js','/page-shell.css':'page-shell.css','/live.mjs':'live.mjs','/runtime-config.js':'runtime-config.js','/specialist.html':'specialist.html','/specialist.mjs':'specialist.mjs','/style.css':'style.css','/app.mjs':'app.mjs','/message-motion.mjs':'message-motion.mjs','/router-photo.mjs':'router-photo.mjs','/router-check.mjs':'router-check.mjs','/router-specs-data.mjs':'router-specs-data.mjs','/domain.mjs':'domain.mjs','/transport.mjs':'transport.mjs'};
 const types={html:'text/html',css:'text/css',mjs:'text/javascript',js:'text/javascript',css:'text/css',svg:'image/svg+xml',webp:'image/webp',jpg:'image/jpeg',png:'image/png',ttf:'font/ttf'};
 
 function json(res,status,data) {
@@ -174,7 +175,8 @@ export async function handler(req,res){
       if(data.kind==='home'){
         const house=demoHome(address);
         if(!house?.plans.includes(data.plan) || !Object.hasOwn(routers,data.router)) return json(res,422,{error:'Проверьте тариф и оборудование'});
-        record={...record,plan:plans[data.plan],router:routers[data.router],replace:data.replace===true};
+        const model=typeof data.routerModel==='string'?data.routerModel.slice(0,120):undefined;
+        record={...record,plan:plans[data.plan],router:data.replace===true?routers.new:lookupRouter(model,data.router),replace:data.replace===true};
       }
       if(data.kind==='business'){
         if(typeof data.name!=='string'||!data.name.trim()) return json(res,422,{error:'Укажите название компании'});
