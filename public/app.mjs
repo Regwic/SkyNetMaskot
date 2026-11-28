@@ -1,5 +1,6 @@
 import {createLiveFlow} from './live.mjs';
 import {api as transportApi} from './transport.mjs';
+import {revealMessage} from './message-motion.mjs';
 import {addresses,findAddress,plans,routers,recommend,ceiling} from './domain.mjs';
 const get=id=>document.getElementById(id);
 const node=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;};
@@ -30,19 +31,23 @@ function scrollChat(force=false){
    requestAnimationFrame(()=>scroller.scrollTo({top:scroller.scrollHeight,behavior:reducedMotion.matches?'instant':'smooth'}));
  }
 }
-function renderMessages(){
+function renderMessages(animateFrom=Infinity){
  const history=get('history');
+ const replies=[];
  if(renderedMode!==mode){history.replaceChildren();renderedMode=mode;}
  const messages=current().messages;
  while(history.children.length>messages.length)history.lastChild.remove();
  messages.forEach(([role,text],index)=>{
    let message=history.children[index];
-   if(message?.dataset.role===role&&message.textContent===text)return;
+   if(message?.dataset.role===role&&message.dataset.text===text)return;
    const bubble=node('p',text);
    bubble.className='bubble '+role;
    bubble.dataset.role=role;
+   bubble.dataset.text=text;
+   if(role==='bot'&&index>=animateFrom&&!reducedMotion.matches){bubble.hidden=true;replies.push([bubble,text]);}
    if(message)message.replaceWith(bubble);else history.append(bubble);
  });
+ return replies;
 }
 function say(text,role='bot'){
  if(busy&&role!=='user'){pendingReplies.push([role,text]);return;}
@@ -100,8 +105,18 @@ async function action(run,description){
    const remaining=420-(performance.now()-started);
    if(remaining>0)await new Promise(resolve=>setTimeout(resolve,remaining));
    if(generation!==actionGeneration)return;
+   const animateFrom=current().messages.length;
    current().messages.push(...pendingReplies);
    pendingReplies=[];
+   save();
+   const signal=actionController.signal;
+   const replies=renderMessages(animateFrom);
+   if(replies.length)showActivity(true,'Луч печатает');
+   for(const [bubble,text] of replies){
+    if(generation!==actionGeneration)return;
+    await revealMessage(bubble,text,{signal,reducedMotion,onProgress:()=>scrollChat()});
+   }
+   if(generation!==actionGeneration)return;
    busy=false;actionController=undefined;
    save();
    render();
