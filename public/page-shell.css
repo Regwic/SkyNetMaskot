@@ -1,5 +1,5 @@
-#luch-frame{display:block;width:100%;height:clamp(460px,40vw,540px);border:0;background:#fff}
-@media (768px <= width <= 807px){#luch-frame{height:max(530px,calc(100svh - 104px))}}
+#luch-frame{display:block;width:100%;height:clamp(590px,calc(100svh - 240px),840px);border:0;background:#fff}
+@media (768px <= width <= 900px){#luch-frame{height:max(620px,calc(100svh - 160px))}}
 
 /* Keep the original desktop page; adapt only the mobile shell around the chat. */
 @media(max-width:767px){

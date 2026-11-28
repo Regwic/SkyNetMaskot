@@ -1,17 +1,17 @@
 *{box-sizing:border-box}
-html,body{margin:0}
+html,body{height:100%;margin:0}
 html{color-scheme:light}
 body{background:#fff;color:#24333a;font-family:system-ui,-apple-system,sans-serif}
 :root{--g:#82ba32}
-.hero{width:100%}
-.wrap{display:grid;grid-template-columns:minmax(0,.46fr) minmax(0,.54fr);gap:clamp(14px,2.3vw,30px);height:clamp(450px,100svh,540px);padding:8px 12px 14px}
+.hero{width:100%;height:100%}
+.wrap{display:grid;grid-template-columns:minmax(0,.36fr) minmax(0,.64fr);gap:clamp(14px,2.3vw,30px);height:100%;padding:8px 12px 14px}
 .intro-card{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:flex-start;min-width:0;overflow:hidden;border-radius:12px;background:#e7ede0;padding:clamp(24px,3.5vw,46px)}
-.hero-art{position:absolute;inset:0;z-index:-1;display:block;width:100%;height:100%;object-fit:cover;object-position:left center;transition:filter 300ms ease}
+.hero-art{position:absolute;inset:auto 0 0;z-index:-1;display:block;width:100%;height:auto;mask-image:linear-gradient(transparent,#000 14%);transition:filter 300ms ease}
 .intro-card.thinking .hero-art{filter:saturate(1.17)}
-.intro-card h1{margin:0;font-size:clamp(2.75rem,5.6vw,5.15rem);font-weight:650;line-height:.98;letter-spacing:-.078em}
+.intro-card h1{margin:0;font-size:clamp(2.75rem,5vw,5rem);font-weight:650;line-height:.98;letter-spacing:-.078em}
 .intro-card h1 span{color:#53831c}
 .lead{max-width:20ch;margin:20px 0 0;color:#35453a;font-size:clamp(1rem,1.5vw,1.2rem);line-height:1.4}
-.intro-steps{display:grid;gap:6px;margin:auto 0 0;padding:18px 0 0;list-style:none;color:#415245;font-size:clamp(.8125rem,1.25vw,1rem);line-height:1.35}
+.intro-steps{display:grid;gap:6px;margin:clamp(20px,4svh,38px) 0 0;padding:0;list-style:none;color:#415245;font-size:clamp(.8125rem,1.25vw,1rem);line-height:1.35}
 .intro-steps li{display:flex;align-items:baseline;gap:8px}
 .intro-steps li::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:#aeb9a9}
 .intro-steps li[aria-current="step"]{color:#294322;font-weight:650}
@@ -96,7 +96,7 @@ button:disabled,input:disabled,select:disabled{opacity:.6;cursor:wait}
 @media(prefers-reduced-motion:reduce){.clear-chat{transition:none}}
 
 /* Touch targets and type remain usable with zoom and larger system text. */
-@media(min-width:768px) and (max-width:1023px){.chat:not(:has(.application)):has(.panel input:not([type=checkbox]),.panel select) #chat-form{display:none}}
+@media(min-width:861px) and (max-width:1023px){.chat:not(:has(.application)):has(.panel input:not([type=checkbox]),.panel select) #chat-form{display:none}}
 .chat button{min-height:44px;min-width:44px;touch-action:manipulation}
 .chat input:not([type=checkbox]),.chat select{min-height:48px}
 .panel label.check{min-height:44px;cursor:pointer;line-height:1.5}
@@ -105,16 +105,15 @@ button:disabled,input:disabled,select:disabled{opacity:.6;cursor:wait}
 .bubble{white-space:pre-wrap}
 .chat :is(button,input,select,a):focus-visible{outline:2px solid var(--chat-green);outline-offset:2px}
 .sr{width:1px;height:1px;padding:0;overflow:hidden;white-space:nowrap}
-@media(max-width:767px){
+@media(max-width:860px){
  :root{padding:0;font-size:16px;-webkit-text-size-adjust:100%;text-size-adjust:100%}
- html,body{height:100%;overflow:hidden}
+ html,body{overflow:hidden}
  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
- .hero{height:100%}
- .wrap{height:100%;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);padding:0;gap:12px}
- .intro-card{min-height:158px;margin:8px 12px 0;padding:18px 16px;border-radius:12px}
- .hero-art{object-position:center 42%}
- .intro-card h1{font-size:clamp(2rem,8.2vw,2.9rem);letter-spacing:-.06em}
- .lead{font-size:.875rem;line-height:1.35;margin-top:8px;max-width:19ch}
+ .wrap{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);padding:0;gap:8px}
+ .intro-card{min-height:108px;margin:8px 12px 0;padding:10px 14px;border-radius:12px}
+ .hero-art{inset:0;height:100%;object-fit:cover;object-position:center 44%;mask-image:none}
+ .intro-card h1{font-size:clamp(1.5rem,6.4vw,2rem);letter-spacing:-.06em}
+ .lead{font-size:.8125rem;line-height:1.35;margin-top:6px;max-width:22ch}
  .intro-steps{display:none}
  .chat{height:100%;min-height:0;max-height:none;padding:16px;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right));border:0;border-radius:0;box-shadow:none}
  .chat-header{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;margin-bottom:15px}
@@ -147,9 +146,8 @@ button:disabled,input:disabled,select:disabled{opacity:.6;cursor:wait}
  .chat-header{grid-template-columns:minmax(0,1fr) 74px}
  .clear-chat{font-size:.75rem;padding:6px}
  .chat .mode-tabs button{font-size:.8125rem}
- #chat-form{grid-template-columns:minmax(0,1fr)}#chat-form button{min-height:44px}
 }
-@media(max-width:767px) and (max-height:480px){.chat-header{gap:4px;margin-bottom:8px}.chat-header .mode-tabs{padding:0}#chat-form{margin-top:6px;padding-top:6px}}
+@media(max-width:860px) and (max-height:480px){.chat-header{gap:4px;margin-bottom:8px}.chat-header .mode-tabs{padding:0}#chat-form{margin-top:6px;padding-top:6px}}
 
 .address-field{position:relative;min-width:0}
 .address-suggestions{position:absolute;z-index:3;inset:auto 0 calc(100% + 6px);display:grid;gap:2px;padding:4px;background:var(--chat-control);border:1px solid var(--chat-line);border-radius:12px;box-shadow:0 8px 24px #1324296b;overflow-y:auto;overscroll-behavior:contain}
@@ -164,10 +162,11 @@ button:disabled,input:disabled,select:disabled{opacity:.6;cursor:wait}
 .chat-scroll.with-docked-input{display:flex;flex-direction:column;overflow:visible}
 .with-docked-input .chat-log{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .with-docked-input .panel{flex:none;margin-top:12px}
-@media(min-width:768px){
- .panel:is([data-step="address"],[data-step="addressConfirmed"],[data-step="inn"])>.fields{grid-template-columns:minmax(0,1fr) auto;align-items:start}
- .panel:is([data-step="address"],[data-step="addressConfirmed"],[data-step="inn"])>.fields>.primary{grid-column:2;grid-row:1;min-height:48px;margin-top:1.7rem}
- .panel[data-step="inn"]>.fields>.address-error{grid-column:1/-1}
+.panel:is([data-step="address"],[data-step="addressConfirmed"],[data-step="inn"])>.fields{grid-template-columns:minmax(0,1fr) auto;align-items:start;column-gap:8px}
+.panel:is([data-step="address"],[data-step="addressConfirmed"],[data-step="inn"])>.fields>.primary{grid-column:2;grid-row:1;width:auto;min-height:48px;margin-top:calc(1.45rem + 4px)}
+.panel[data-step="inn"]>.fields>.address-error{grid-column:1/-1}
+@media(max-width:860px){
+ .panel:is([data-step="address"],[data-step="addressConfirmed"],[data-step="inn"])>.fields>.primary{margin-top:calc(1.45rem + 8px);font-size:.875rem}
 }
 
 /* The embedded chat fits the available space above the mobile keyboard. */
