@@ -109,7 +109,7 @@ export async function handler(req,res){
         if(req.method==='GET'&&path==='/api/operator/tickets')return json(res,200,await service.tickets());
         if(req.method==='POST'&&path==='/api/operator/update')return json(res,200,await service.operator(await body(req)));
       }
-      const routes={'/api/session':'create','/api/session/read':'read','/api/session/update':'update','/api/chat':'message','/api/ticket':'ticket','/api/vision':'plan'};
+      const routes={'/api/session':'create','/api/session/read':'read','/api/session/update':'update','/api/session/ticket':'ownTicket','/api/chat':'message','/api/ticket':'ticket','/api/vision':'plan'};
       if(req.method==='POST'&&routes[path]){
         const service=await getService();
         const data=await body(req);

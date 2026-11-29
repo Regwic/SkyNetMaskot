@@ -1,4 +1,4 @@
-import {formatVisit,ticketRefreshKey} from './domain.mjs';
+import {formatVisit,ticketRefreshKey,ticketAccessPrefix,ticketReferenceInput} from './domain.mjs';
 
 const base=(window.LUCH_API_BASE||'').replace(/\/$/,'');
 const get=id=>document.getElementById(id);
@@ -49,26 +49,34 @@ function signOut(message='',error=false){
  tokenInput.focus();
 }
 
-function ticketCard(active,ticket,externalDelivery){
+async function ownTicketAccess(id){
+ try{
+  const remembered=JSON.parse(localStorage.getItem(ticketAccessPrefix+id));
+  if(remembered)return remembered;
+  const stored=JSON.parse(localStorage.getItem('luch-v1'))??{};
+  for(const mode of ['home','business']){
+   const live=stored[mode]?.live;
+   if(!live?.ticket?.id)continue;
+   const {id:ticketId}=live.ticket;
+   const input=new TextEncoder().encode(ticketReferenceInput(ticketId));
+   const digest=await crypto.subtle.digest('SHA-256',input);
+   const publicId=Array.from(new Uint8Array(digest).subarray(0,6),n=>n.toString(16).padStart(2,'0')).join('').toUpperCase();
+   if(id===publicId)return {ticketId,sessionId:live.sessionId,sessionToken:live.sessionToken};
+  }
+ }catch{}
+ return null;
+}
+
+function ticketDetails(ticket){
  const {brief,contact}=ticket;
- const article=element('article',undefined,'ticket');
- article.dataset.status=ticket.status;
- const head=element('div',undefined,'ticket-head');
- head.append(element('h2',active.key?brief.subject:ticket.subject),element('span',states[ticket.status],'badge'));
- const datetime=active.key?ticket.createdAt:ticket.date;
- const created=new Date(datetime);
- const formatter=active.key?dateFormat:dayFormat;
- const timestamp=element('time',Number.isNaN(created.getTime())?'':formatter.format(created));
- timestamp.dateTime=datetime;
- const meta=element('small');meta.append(timestamp,' · ',ticket.id);
- article.append(head,meta);
- if(!active.key)return article;
+ const content=element('div',undefined,'ticket-data');
  const facts=element('dl');
  function fact(label,value){
   if(value===null||value===undefined||value==='')return;
   const item=element('div'),description=element('dd');
   description.append(value);item.append(element('dt',label),description);facts.append(item);
  }
+ fact('Номер заявки',ticket.id);
  fact('Адрес',brief.address);
  fact('Клиент',contact.name);
  const link=element('a',contact.value);
@@ -77,18 +85,72 @@ function ticketCard(active,ticket,externalDelivery){
   : 'tel:'+contact.value.replace(/[^+\d]/g,'');
  fact('Связаться',link);
  fact('Компания',brief.company?.name);
+ fact('ИНН',brief.company?.inn);
  fact('Сфера деятельности',brief.company?.sector);
- if(brief.plan)fact('Тариф',brief.plan.name+' · '+brief.plan.speed+' Мбит/с');
+ if(brief.plan){
+  const {name,speed,price,months,after}=brief.plan;
+  fact('Тариф',name+' · '+speed+' Мбит/с');
+  fact('Абонентская плата',price+' ₽/мес.'+(months?' первые '+months+' мес., далее '+after+' ₽/мес.':''));
+ }
  if(brief.visit)fact('Удобное время визита',formatVisit(brief.visit));
  fact('Роутер',brief.equipment?.name);
- const details=element('details');
- details.append(element('summary','Детали заявки'));
- if(ticket.summary)details.append(element('p',ticket.summary));
- if(brief.openQuestions?.length){
+ if(brief.equipment?.cableCeiling!=null)fact('Скорость по кабелю','до '+brief.equipment.cableCeiling+' Мбит/с');
+ if(brief.equipment)fact('Оборудование',brief.replaceRouter?'Нужен роутер SkyNet':'Клиент оставляет свой роутер');
+ content.append(facts);
+ const addList=(title,items)=>{
+  if(!items?.length)return;
   const questions=element('ul');
-  for(const question of brief.openQuestions)questions.append(element('li',question));
-  details.append(element('h3','Что уточнить'),questions);
+  for(const item of items)questions.append(element('li',item));
+  content.append(element('h3',title),questions);
+ };
+ addList('Требования',brief.requirements);
+ if(ticket.summary&&ticket.summarySource!=='template')content.append(element('h3','Бриф Арни'),element('p',ticket.summary));
+ addList('Что уточнить',brief.openQuestions);
+ return content;
+}
+
+function ticketCard(active,ticket,externalDelivery){
+ const article=element('article',undefined,'ticket');
+ article.dataset.status=ticket.status;
+ const head=element('div',undefined,'ticket-head');
+ head.append(element('h2',active.key?ticket.brief.subject:ticket.subject),element('span',states[ticket.status],'badge'));
+ const datetime=active.key?ticket.createdAt:ticket.date;
+ const created=new Date(datetime);
+ const formatter=active.key?dateFormat:dayFormat;
+ const timestamp=element('time',Number.isNaN(created.getTime())?'':formatter.format(created));
+ timestamp.dateTime=datetime;
+ const meta=element('small');meta.append(timestamp,' · ',ticket.id);
+ const details=element('details');
+ details.append(element('summary','Открыть заявку'));
+ article.append(head,meta,details);
+ if(!active.key){
+  if(ticket.tariff)details.append(element('p','Тариф: '+ticket.tariff+' · '+ticket.speed+' Мбит/с'));
+  const hint=element('p','Полные сведения доступны в браузере, из которого отправили заявку, или в режиме менеджера.');
+  details.append(hint);
+  let loading=false,loaded=false;
+  details.ontoggle=async()=>{
+   if(!details.open||loading||loaded)return;
+   loading=true;
+   try{
+    const access=await ownTicketAccess(ticket.id);
+    if(!access||!details.isConnected)return;
+    hint.textContent='Загружаю сведения заявки…';
+    const response=await fetch(base+'/api/session/ticket',{
+     method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify(access),signal:AbortSignal.any([active.controller.signal,AbortSignal.timeout(15_000)])
+    });
+    if(!response.ok)throw new Error('Не удалось открыть заявку.');
+    const {ticket:owned}=await response.json();
+    if(!details.isConnected)return;
+    details.replaceChildren(details.firstElementChild,ticketDetails(owned));
+    loaded=true;
+   }catch{
+    if(details.isConnected)hint.textContent='Не удалось загрузить полные сведения. Закройте заявку и откройте снова или воспользуйтесь режимом менеджера.';
+   }finally{loading=false;}
+  };
+  return article;
  }
+ details.append(ticketDetails(ticket));
  const actions=element('div',undefined,'ticket-actions');
  const label=element('label','Статус заявки'),select=element('select');
  for(const [value,text] of Object.entries(states)){
@@ -105,7 +167,7 @@ function ticketCard(active,ticket,externalDelivery){
    retry.type='button';retry.onclick=()=>update(active,{id:ticket.id,retry:true},retry);actions.append(retry);
   }
  }
- article.append(facts,details,actions);
+ details.append(actions);
  return article;
 }
 
