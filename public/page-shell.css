@@ -1,4 +1,6 @@
-#luch-frame{display:block;width:100%;height:clamp(460px,calc(100svh - 240px - var(--cookie-space,0px)),840px);border:0;background:#fff}
+/* The tariff carousel extends beyond the desktop grid for its edge shadows. */
+#app{overflow-x:clip}
+#luch-frame{display:block;width:100%;height:clamp(420px,calc(100svh - 240px - var(--cookie-space,0px)),840px);border:0;background:#fff}
 @media(min-width:901px){
  .luch-cookie{padding:9px 0!important;font-size:15px!important;line-height:1.25}
  .luch-cookie button{min-height:36px}
