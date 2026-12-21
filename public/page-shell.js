@@ -9,6 +9,9 @@ if (notice) {
     sessionStorage.setItem('skynet-cookie-dismissed', '1');
   });
   if (banner.hidden) banner.style.display = 'none';
+  const measureNotice=()=>document.documentElement.style.setProperty('--cookie-space',banner.offsetHeight+'px');
+  measureNotice();
+  new ResizeObserver(measureNotice).observe(banner);
 }
 
 const frame=document.getElementById('luch-frame');

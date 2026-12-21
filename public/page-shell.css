@@ -1,4 +1,8 @@
-#luch-frame{display:block;width:100%;height:clamp(590px,calc(100svh - 240px),840px);border:0;background:#fff}
+#luch-frame{display:block;width:100%;height:clamp(460px,calc(100svh - 240px - var(--cookie-space,0px)),840px);border:0;background:#fff}
+@media(min-width:901px){
+ .luch-cookie{padding:9px 0!important;font-size:15px!important;line-height:1.25}
+ .luch-cookie button{min-height:36px}
+}
 @media (768px <= width <= 900px){#luch-frame{height:max(620px,calc(100svh - 160px))}}
 
 /* Keep the original desktop page; adapt only the mobile shell around the chat. */

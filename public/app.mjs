@@ -36,7 +36,7 @@ if(states.home.step==='coverage'){
 const textOnly=new URLSearchParams(location.search).get('compare')==='text';
 let mode='home',busy=false;
 let actionGeneration=0,actionController;
-let liveFlow=null;
+let liveFlow; // undefined while connecting, null only for explicit draft mode
 const current=()=>states[mode];
 const save=()=>localStorage.setItem('luch-v1',JSON.stringify(states));
 async function api(path,data){
@@ -142,10 +142,10 @@ function showActivity(active,label='Готовлю ответ'){
  send.classList.toggle('sending',active);
 }
 function activityLabel(){
- const step=current().step;
+ const step=liveFlow?(current().live?.view.next??'review'):current().step;
  if(step==='address')return 'Проверяю адрес';
  if(step==='inn')return 'Ищу компанию';
- if(step==='router')return 'Сравниваю тариф и роутер';
+ if(step==='router'||step==='routerModel')return 'Сравниваю тариф и роутер';
  if(step.endsWith('form')||step==='business-review')return 'Сохраняю выбранные условия';
  return 'Готовлю ответ';
 }
@@ -230,7 +230,7 @@ function reset(){
  busy=false;pendingReplies=[];replyInApplication=false;
  states[mode]=fresh(mode);panelSignature='';get('message').value='';
  save();render();scrollChat(true);
- if(liveFlow)return action(()=>liveFlow.ensure(mode),'Начинаю новый диалог');
+ if(liveFlow!==null)return initializeLive();
 }
 async function draft(data){
  const s=current();s.draft=await api('draft',data);s.step='done';
@@ -393,7 +393,11 @@ function render(previousApplication=applicationScroll()){
  for(const b of document.querySelectorAll('[data-mode]')){b.setAttribute('aria-pressed',String(b.dataset.mode===mode));b.disabled=busy;}
  renderMessages();
  p.replaceChildren();p.className='panel';p.dataset.step=s.step;
- if(!liveFlow&&s.step==='done'){
+ const connecting=liveFlow===undefined||Boolean(liveFlow&&!s.live);
+ if(connecting){
+   if(!busy)p.append(button('Повторить подключение',initializeLive,'primary'));
+ }
+ else if(!liveFlow&&s.step==='done'){
    const draft=s.draft;
    const application=applicationCard(p,node,{key:mode+'-draft',title:'Черновик сохранён',address:draft.record.address});
    const details=row(application,'application-section');
@@ -427,6 +431,8 @@ function render(previousApplication=applicationScroll()){
  const form=get('chat-form');form.hidden=!(mode==='home'?['address','needs','router'].includes(s.step):s.step==='inn');
  if(liveFlow)form.hidden=Boolean(s.live?.ticket)||['address','addressConfirmed','inn','companyConfirmed'].includes(s.live?.view.next);
  if(discussing)form.hidden=false;
+ if(connecting)form.hidden=true;
+ get('clear-chat').disabled=connecting&&busy;
  get('message').placeholder=discussing?'Задайте любой вопрос…':'Напишите сообщение…';
  p.parentElement.classList.toggle('with-docked-input',Boolean(s.live)&&inputSteps.has(p.dataset.step));
  for(const el of [...form.elements,...p.querySelectorAll('button,input,select')])el.disabled=busy;
@@ -449,7 +455,7 @@ function render(previousApplication=applicationScroll()){
 }
 for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{
  mode=b.dataset.mode;get('message').value='';
- if(liveFlow)return action(()=>liveFlow.ensure(mode),'Восстанавливаю диалог');
+ if(liveFlow!==null)return initializeLive();
  render();scrollChat(true);
 };
 get('clear-chat').onclick=reset;
@@ -458,10 +464,10 @@ get('chat-form').onsubmit=event=>{
  const inApplication=Boolean(currentApplication());input.value='';
  action(()=>submit(text),inApplication?'Готовлю ответ':undefined,inApplication);
 };
-render();
-
-async function initializeLive(){
- liveFlow=await createLiveFlow({get,current,save,say,node,button,row,card,input,check,action,render,scrollChat});
- if(liveFlow)await action(()=>liveFlow.ensure(mode),'Открываю диалог');
+function initializeLive(){
+ return action(async()=>{
+   if(liveFlow===undefined)liveFlow=await createLiveFlow({get,current,save,say,node,button,row,card,input,check,action,render,scrollChat});
+   if(liveFlow)await liveFlow.ensure(mode);
+ },'Открываю диалог');
 }
-initializeLive().catch(error=>{say(error.message,'error');render();});
+initializeLive();

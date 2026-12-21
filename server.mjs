@@ -131,7 +131,7 @@ export async function handler(req,res){
       const asset=path.slice('/router-ocr/'.length);
       if(!Object.hasOwn(routerOcrAssets,asset))return json(res,404,{error:'Файл не найден'});
       const content=await readFile(new URL(routerOcrAssets[asset],import.meta.url));
-      res.writeHead(200,{'Content-Type':types[asset.split('.').at(-1)]??'application/octet-stream'});
+      res.writeHead(200,{'Content-Type':types[asset.split('.').at(-1)]??'application/octet-stream','Cache-Control':'public, max-age=86400'});
       return res.end(content);
     }
     if(req.method==='GET' && Object.hasOwn(files,path)){

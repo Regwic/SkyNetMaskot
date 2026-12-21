@@ -76,7 +76,7 @@ function ticketDetails(ticket){
   const item=element('div'),description=element('dd');
   description.append(value);item.append(element('dt',label),description);facts.append(item);
  }
- fact('Номер заявки',ticket.id);
+ fact('Номер заявки',ticket.publicId??ticket.id);
  fact('Адрес',brief.address);
  fact('Клиент',contact.name);
  const link=element('a',contact.value);
@@ -119,7 +119,7 @@ function ticketCard(active,ticket,externalDelivery){
  const formatter=active.key?dateFormat:dayFormat;
  const timestamp=element('time',Number.isNaN(created.getTime())?'':formatter.format(created));
  timestamp.dateTime=datetime;
- const meta=element('small');meta.append(timestamp,' · ',ticket.id);
+ const meta=element('small');meta.append(timestamp,' · ',ticket.publicId??ticket.id);
  const details=element('details');
  details.append(element('summary','Открыть заявку'));
  article.append(head,meta,details);
@@ -142,7 +142,7 @@ function ticketCard(active,ticket,externalDelivery){
     if(!response.ok)throw new Error('Не удалось открыть заявку.');
     const {ticket:owned}=await response.json();
     if(!details.isConnected)return;
-    details.replaceChildren(details.firstElementChild,ticketDetails(owned));
+    details.replaceChildren(details.firstElementChild,ticketDetails({...owned,publicId:ticket.id}));
     loaded=true;
    }catch{
     if(details.isConnected)hint.textContent='Не удалось загрузить полные сведения. Закройте заявку и откройте снова или воспользуйтесь режимом менеджера.';

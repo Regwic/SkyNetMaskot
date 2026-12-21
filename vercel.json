@@ -5,5 +5,8 @@
   "framework": null,
   "functions": {"api/index.mjs": {"maxDuration": 60}},
   "rewrites": [{"source": "/api/:route*", "destination": "/api/index?route=:route*"}],
-  "headers": [{"source": "/runtime-config.js", "headers": [{"key": "Cache-Control", "value": "no-store"}]}]
+  "headers": [
+    {"source": "/runtime-config.js", "headers": [{"key": "Cache-Control", "value": "no-store"}]},
+    {"source": "/router-ocr/:asset*", "headers": [{"key": "Cache-Control", "value": "public, max-age=86400"}]}
+  ]
 }

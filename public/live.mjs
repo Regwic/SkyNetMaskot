@@ -1,6 +1,6 @@
-import {plans,routers,ceiling,findAddress,suggestAddresses,hasHouseNumber,homeGreeting,businessGreeting,businessLoad,parseInn,validInn,visitToday,visitWindows,normalizeVisit,formatVisit,ticketRefreshKey,ticketAccessPrefix} from './domain.mjs';
+import {plans,routers,ceiling,findAddress,suggestAddresses,hasHouseNumber,homeGreeting,businessGreeting,businessLoad,numberLimits,parseInn,validInn,visitToday,visitWindows,normalizeVisit,formatVisit,ticketRefreshKey,ticketAccessPrefix} from './domain.mjs';
 import {lookupRouter,assessRouter} from './router-check.mjs';
-import {appendRouterPhoto} from './router-photo.mjs';
+import {appendRouterPhoto,prepareRouterPhoto} from './router-photo.mjs';
 
 export function applicationCard(parent,node,{key,title,address,status}){
   const article=node('article'),header=node('header');
@@ -130,7 +130,7 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
     try{
       let response;
       try{
-        response=await fetch(base+'/api/'+path,{method:data===undefined?'GET':'POST',headers:data===undefined?{}:{'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data),signal:AbortSignal.any([controller.signal,AbortSignal.timeout(45000)])});
+        response=await fetch(base+'/api/'+path,{method:data===undefined?'GET':'POST',headers:data===undefined?{}:{'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data),signal:AbortSignal.any([controller.signal,AbortSignal.timeout(path==='config'?10000:45000)])});
       }catch(error){
         if(controller.signal.aborted||started!==generation)throw new DOMException('Диалог очищен','AbortError');
         throw new Error('Сервер временно недоступен. Данные сохранены в диалоге, повторите действие.');
@@ -146,8 +146,10 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
       return result;
     }finally{controllers.delete(controller);}
   }
-  let config;
-  try{config=await request('config');if(!config.backend)return null;}catch{return null;}
+  if(window.LUCH_STATIC&&!base)return null;
+  const config=await request('config');
+  if(config?.backend===false)return null;
+  if(!config?.backend)throw new Error('Не удалось получить настройки чата.');
   function credentials(){const s=current().live;return {sessionId:s.sessionId,sessionToken:s.sessionToken,revision:s.revision};}
   function apply(result,{message=true,preserveRequest=false}={}){
     const s=current();s.live={...s.live,...result};
@@ -169,7 +171,7 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
           last[1]=response.view.reply;
         }
         if(response.mode==='business'&&response.view.next==='inn'&&s.messages.length===1&&last?.[0]==='bot')last[1]=businessGreeting;
-        apply(response,{message:false});return;
+        apply(response,{message:false,preserveRequest:true});return;
       }
       catch(error){if(error.status!==404)throw error;}
     }
@@ -384,6 +386,9 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
     if(source){
       const link=node('a','Источник: '+source[0]);link.href=source[1];link.target='_blank';link.rel='noopener noreferrer';details.append(link);
     }
+    if(company?.extractDate){
+      details.append(node('p','Реестр временно недоступен. Проверьте данные из выписки ФНС от '+company.extractDate.split('-').reverse().join('.')+'.'));
+    }
     if(company?.activitySource==='fns_bfo'){
       const link=node('a',source?'Источник ОКВЭД: ГИР БО ФНС':'Источник: ГИР БО ФНС');
       link.href='https://bo.nalog.gov.ru/'+(company.activitySourceId?'organizations-card/'+company.activitySourceId:'');
@@ -421,7 +426,7 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
     alternatives.append(button('Изменить ИНН',()=>{
       current().editingInn=true;delete current().companyNameDraft;render();scrollChat(true);
     }));
-    if(company?.lookupStatus==='unavailable')alternatives.append(button('Повторить поиск',()=>action(()=>update({inn:f.inn}),'Ищу компанию по ИНН')));
+    if(company?.extractDate||company?.lookupStatus==='unavailable')alternatives.append(button('Повторить поиск',()=>action(()=>update({inn:f.inn}),'Ищу компанию по ИНН')));
     else if(found&&config.llmConfigured&&assessment.source!=='ai'&&!f.sector)alternatives.append(button('Повторить анализ',()=>action(()=>update({inn:f.inn}),'Определяю сферу деятельности')));
   }
   function review(p,state){
@@ -500,7 +505,7 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
           s.ticketRequestId??=crypto.randomUUID();save();
           const result=await request('ticket',{...credentials(),requestId:s.ticketRequestId,consent:true,
             contact:{contactName:s.contactName,contact:s.contact},visit:preferredVisit});
-          s.live.ticket=result.ticket;save();
+          s.live.ticket=result.ticket;s.live.publicId=result.publicId;save();
           try{
             const {sessionId,sessionToken}=s.live;
             window.localStorage?.setItem(ticketAccessPrefix+result.publicId,JSON.stringify({sessionId,sessionToken,ticketId:result.ticket.id}));
@@ -547,7 +552,7 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
         address:ticket.brief.address,status:delivered?'Передана специалисту':'В очереди'});
       const receipt=applicationSection(application);
       const reference=row(receipt,'application-reference');
-      reference.append(node('span','Номер заявки'),node('strong',ticket.id));
+      reference.append(node('span','Номер заявки'),node('strong',state.publicId??ticket.id));
       if(ticket.brief.plan){
         const plan=ticket.brief.plan;
         const tariff=applicationSection(application,plan.name);
@@ -612,21 +617,34 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
       addressControl(controls,state);return;
     }
     if(['calls','video','games'].includes(next)){
+      prepareRouterPhoto();
       const options=row(controls,'choices');for(const [label,value] of [['Да',true],['Нет',false]])options.append(button(label,()=>action(()=>update({[next]:value}))));return;
     }
     if(next==='routerModel'){routerControl(controls,state);return;}
     const labels={people:'Человек дома',...businessLoad[f.profile??'other'],...v.business,area:'Площадь, м²',zones:'Зоны помещения'};
-    const numeric=['people','first','second','area'].includes(next);
+    const numeric=Object.hasOwn(numberLimits,next);
     const field=fieldControl(controls,next,labels[next]||next,f[next],numeric?'number':'text');
     field.enterKeyHint='go';
     field.onkeydown=event=>{
       if(event.key==='Enter'&&!event.isComposing){event.preventDefault();controls.querySelector('button.primary')?.click();}
     };
-    controls.append(button('Продолжить',()=>action(async()=>{
-      const value=numeric?Number(field.value):field.value.trim();
-      if(field.value==='')throw new Error('Заполните поле.');
-      await update({[next]:value});
-    }),'primary'));
+    if(numeric){
+      [field.min,field.max]=numberLimits[next];
+      field.step=next==='area'?'any':'1';
+      field.inputMode=next==='area'?'decimal':'numeric';
+    }
+    const error=node('small');error.className='address-error';error.hidden=true;error.setAttribute('role','alert');
+    field.oninput=()=>{error.hidden=true;field.removeAttribute('aria-invalid');};
+    controls.append(button('Продолжить',()=>{
+      const raw=String(field.value).trim();
+      const value=numeric?Number(raw):raw;
+      const [min,max]=numberLimits[next]??[];
+      if(!raw||(numeric&&(!Number.isFinite(value)||value<min||value>max||(next!=='area'&&!Number.isInteger(value))))){
+        error.textContent=numeric?'Введите '+(next==='area'?'':'целое ')+'число от '+min+' до '+max+'.':'Заполните поле.';
+        error.hidden=false;field.setAttribute('aria-invalid','true');field.focus?.();return;
+      }
+      return action(()=>update({[next]:value}));
+    },'primary'),error);
     if(['area','zones'].includes(next)&&config.visionConfigured){
       const [wrap,file]=input('Или загрузите планировку PNG/JPEG','','file');file.accept='image/png,image/jpeg';controls.append(wrap);
       file.onchange=()=>{

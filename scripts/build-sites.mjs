@@ -7,4 +7,4 @@ await copyFile('scripts/sites-transport.mjs','dist/transport.mjs');
 
 const backend=process.env.SITE_API_BASE_URL||'';
 if(backend&&!/^https?:\/\//.test(backend))throw new Error('SITE_API_BASE_URL must be an absolute HTTP URL');
-await writeFile('dist/runtime-config.js','window.LUCH_API_BASE = '+JSON.stringify(backend)+';\n');
+await writeFile('dist/runtime-config.js','window.LUCH_STATIC = true; window.LUCH_API_BASE = '+JSON.stringify(backend)+';\n');

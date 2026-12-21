@@ -1,5 +1,6 @@
 export const homeGreeting = 'Привет! Я помогу тебе подобрать тариф. Начнём?\n\nДля начала напиши улицу и номер дома.';
 export const businessGreeting = 'Привет! Подберу интернет для бизнеса. Введите ИНН компании из 10 цифр — я найду её реквизиты и покажу их для проверки.';
+export const numberLimits={people:[1,30],first:[0,10000],second:[0,10000],area:[1,100000]};
 export const businessLoad = {
   restaurant:{first:'Гостей в Wi-Fi в час пик',second:'Касс и терминалов'},
   studio:{first:'Рабочих мест',second:'Одновременных отправок больших файлов'},
@@ -58,12 +59,15 @@ export function formatVisit(visit){
 export function answerFromCard(text,{plan,equipment}={}) {
   const question=text.trim().toLowerCase().replace(/[.!?]+$/,'');
   if(/^(спасибо(?: большое)?|благодарю|нет(?:,? спасибо)?|всё понятно)$/.test(question))return 'Пожалуйста! Если появится вопрос, я рядом.';
-  if(plan&&/^(?:сколько стоит(?: тариф| подключение)?|какая цена(?: тарифа)?|какая абонентская плата)$/.test(question)){
-    return 'По условиям демо тариф «'+plan.name+'» стоит '+plan.price+' ₽ в месяц'+(plan.months?' первые '+plan.months+' мес., затем '+plan.after+' ₽ в месяц.':'.');
+  if(plan&&/^(?:сколько стоит подключение|какая стоимость подключения)$/.test(question)){
+    return 'Стоимость подключения уточнит специалист. В карточке указана ежемесячная плата за тариф.';
+  }
+  if(plan&&/^(?:сколько стоит(?: тариф)?|какая цена(?: тарифа)?|какая абонентская плата|сколько (?:будет стоить тариф|буду платить|платить|стоит тариф) (?:после (?:акции|скидки)|через (?:четыре|4) месяца))$/.test(question)){
+    return 'Тариф «'+plan.name+'» стоит '+plan.price+' ₽ в месяц'+(plan.months?' первые '+plan.months+' мес., затем '+plan.after+' ₽ в месяц.':'.');
   }
   if(equipment&&/подойд[её]т ли (?:мой )?роутер|какую скорость (?:даст|поддерживает) (?:мой )?роутер/.test(question)){
     return equipment.cableCeiling==null?'Характеристики роутера нужно уточнить по модели или наклейке.':
-      'По характеристикам портов у '+equipment.name+' скорость по кабелю — до '+equipment.cableCeiling+' Мбит/с. Скорость Wi‑Fi зависит от устройства, расстояния и помех.';
+      'По характеристикам портов у '+equipment.name+' скорость по кабелю — до '+equipment.cableCeiling+' Мбит/с.';
   }
   return null;
 }
@@ -130,6 +134,6 @@ export function validInn(value) {
 }
 
 export const demoCompanies={
-  '7800000002':{name:'Студия «Сетка»',profile:'studio',demo:true,okved:'74.10'},
-  '7800000010':{name:'Ресторан «Маяк»',profile:'restaurant',demo:true,okved:'56.10'}
+  '7800000002':{name:'Студия «Сетка»',profile:'studio',activity:'Дизайн-студия',demo:true,okved:'74.10'},
+  '7800000010':{name:'Ресторан «Маяк»',profile:'restaurant',activity:'Ресторан',demo:true,okved:'56.10'}
 };

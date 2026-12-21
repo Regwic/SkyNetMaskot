@@ -47,6 +47,18 @@ async function resizePhoto(file) {
   }
 }
 
+// Start the two large OCR downloads while the user is answering the home questions.
+// The worker uses the same URLs and the browser HTTP cache. Never preload a photo.
+let prepared=false;
+export function prepareRouterPhoto(){
+  if(prepared||typeof document==='undefined'||navigator.connection?.saveData)return;
+  prepared=true;
+  for(const name of ['tesseract-core-lstm.wasm.js','eng.traineddata.gz']){
+    fetch('/router-ocr/'+name,{priority:'low',cache:'force-cache'})
+      .then(response=>response.arrayBuffer()).catch(()=>{});
+  }
+}
+
 async function recognizePhoto(file, signal) {
   const deadline = AbortSignal.any([signal, AbortSignal.timeout(40_000)]);
   deadline.throwIfAborted();
