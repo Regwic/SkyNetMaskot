@@ -423,7 +423,7 @@ function render(previousApplication=applicationScroll()){
  else if(liveFlow&&s.live)liveFlow.renderPanel(p);
  else if(mode==='home')renderHome(p,s);else renderBusiness(p,s);
  const application=currentApplication();
- const discussing=application&&application.dataset.application!=='business-company';
+ const discussing=application&&!['business-company','edit-answers'].includes(application.dataset.application);
  if(discussing){
    application.after(applicationDiscussion);
    renderMessages(Infinity,true);
@@ -431,7 +431,7 @@ function render(previousApplication=applicationScroll()){
  const form=get('chat-form');form.hidden=!(mode==='home'?['address','needs','router'].includes(s.step):s.step==='inn');
  if(liveFlow)form.hidden=Boolean(s.live?.ticket)||['address','addressConfirmed','inn','companyConfirmed'].includes(s.live?.view.next);
  if(discussing)form.hidden=false;
- if(connecting)form.hidden=true;
+ if(connecting||application?.dataset.application==='edit-answers')form.hidden=true;
  get('clear-chat').disabled=connecting&&busy;
  get('message').placeholder=discussing?'Задайте любой вопрос…':'Напишите сообщение…';
  p.parentElement.classList.toggle('with-docked-input',Boolean(s.live)&&inputSteps.has(p.dataset.step));

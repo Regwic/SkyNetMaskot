@@ -1,4 +1,4 @@
-import {plans,routers,ceiling,findAddress,suggestAddresses,hasHouseNumber,homeGreeting,businessGreeting,businessLoad,numberLimits,parseInn,validInn,visitToday,visitWindows,normalizeVisit,formatVisit,ticketRefreshKey,ticketAccessPrefix} from './domain.mjs';
+import {selectionReply,priceBreakdown,money,plans,routers,ceiling,findAddress,suggestAddresses,hasHouseNumber,homeGreeting,businessGreeting,businessLoad,numberLimits,parseInn,validInn,visitToday,visitWindows,normalizeVisit,formatVisit,ticketRefreshKey,ticketAccessPrefix} from './domain.mjs';
 import {lookupRouter,assessRouter} from './router-check.mjs';
 import {appendRouterPhoto,prepareRouterPhoto} from './router-photo.mjs';
 
@@ -179,29 +179,15 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
     s.live=result;s.messages=[['bot',mode==='home'?homeGreeting:businessGreeting]];
     delete s.applicationMessages;delete s.ticketConsent;
     delete s.innDraft;delete s.editingInn;delete s.companyNameDraft;
-    delete s.editingPlan;
+    delete s.editingPlan;delete s.editingAnswers;delete s.editingRouter;
     save();
   }
-  function selectionReply(fields){
-    const state=current().live,f={...state.fields,...fields};
-    const sector=state.view.business?.sector;
-    if(fields.companyConfirmed)return 'Подтверждаю компанию: '+fields.name+(sector?' · '+sector:'');
-    const labels={inn:'ИНН',name:'Компания',address:'Адрес',people:'Человек дома',calls:'Одновременные видеозвонки',video:'Фильмы в 4K',games:'Загрузка больших игр',routerModel:'Роутер',
-      ...businessLoad[f.profile],...state.view.business,sector:'Сфера деятельности',area:'Площадь',zones:'Зоны помещения'};
-    return Object.entries(fields).map(([key,value])=>{
-      if(key==='plan')return 'Выбираю тариф «'+plans[value].name+'» · '+plans[value].speed+' Мбит/с';
-      if(key==='replace')return value?'Добавить роутер '+routers.new.name:'Оставить свой роутер';
-      if(!labels[key])return '';
-      const text=typeof value==='boolean'?(value?'Да':'Нет'):String(value);
-      return labels[key]+': '+text+(key==='area'?' м²':'');
-    }).filter(Boolean).join('\n');
-  }
   async function update(fields){
-    const answer=selectionReply(fields);
+    const answer=selectionReply(current().live,fields);
     if(answer){say(answer,'user');save();}
     try{
       const result=await request('session/update',{...credentials(),fields});
-      delete current().ticketConsent;
+      delete current().ticketConsent;delete current().ticketError;
       apply(result);
     }
     catch(error){if(error.status===409){apply(await request('session/read',credentials()),{message:false});}throw error;}
@@ -429,10 +415,78 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
     if(company?.extractDate||company?.lookupStatus==='unavailable')alternatives.append(button('Повторить поиск',()=>action(()=>update({inn:f.inn}),'Ищу компанию по ИНН')));
     else if(found&&config.llmConfigured&&assessment.source!=='ai'&&!f.sector)alternatives.append(button('Повторить анализ',()=>action(()=>update({inn:f.inn}),'Определяю сферу деятельности')));
   }
+  function totals(application,plan,cost){
+    const summary=applicationSection(application,'Стоимость');
+    const figures=row(summary,'cost-grid');
+    for(const [label,value] of [['Первый месяц',cost.first],['Первый год',cost.year]]){
+      const metric=row(figures,'cost-figure');
+      metric.append(node('span',label),node('strong',money(value)));
+    }
+    const schedule=plan.months?plan.months+' мес. × '+money(plan.price)+' + '+(12-plan.months)+' мес. × '+money(plan.after):'12 мес. × '+money(plan.price);
+    summary.append(node('p',schedule+(cost.equipment?' + '+money(cost.equipment)+' за роутер разово':' · свой роутер')));
+    summary.append(node('small','Возможную плату за монтаж уточнит менеджер. В расчёт она не входит.'));
+  }
+  function editAnswers(p,state){
+    const f=state.fields,home=state.mode==='home';
+    const application=applicationCard(p,node,{key:'edit-answers',title:'Изменить ответы'});
+    const form=applicationSection(application);
+    const grid=row(form,'fields application-contact-fields');
+    const inputs={};
+    const add=(key,label,type='text')=>{
+      const field=fieldControl(grid,key,label,f[key],type);
+      inputs[key]=field;
+      if(type==='number'){
+        [field.min,field.max]=numberLimits[key];field.step=key==='area'?'any':'1';
+      }
+      return field;
+    };
+    add('address','Адрес подключения').maxLength=240;
+    if(home){
+      add('people','Человек дома','number');
+      for(const [key,label] of [['calls','Одновременные видеозвонки'],['video','Фильмы в 4K'],['games','Большие загрузки']]){
+        const wrap=node('label',label),select=node('select');
+        for(const value of ['Да','Нет'])select.append(node('option',value));
+        select.value=f[key]?'Да':'Нет';wrap.append(select);grid.append(wrap);inputs[key]=select;
+      }
+    }else{
+      const load=state.view.business;
+      add('first',load.first,'number');add('second',load.second,'number');
+      add('area','Площадь, м²','number');add('zones','Зоны помещения').maxLength=500;
+      form.append(button('Изменить компанию или сферу',()=>action(async()=>{
+        await update({companyConfirmed:false});delete current().editingAnswers;
+      })));
+    }
+    if(home)form.append(node('small','Если изменятся адрес или нагрузка, подберу тарифы заново. Контакты и время визита сохранятся.'));
+    const error=node('p');error.className='application-error';error.setAttribute('role','alert');form.append(error);
+    const close=()=>{delete current().editingAnswers;render();};
+    const actions=row(form,'choices');
+    actions.append(button('Сохранить ответы',()=>{
+      const changes={};
+      for(const [key,field] of Object.entries(inputs)){
+        const raw=field.value.trim(),bounds=numberLimits[key];
+        const value=bounds?Number(raw):typeof f[key]==='boolean'?raw==='Да':raw;
+        let message;
+        if(!raw)message='Заполните поле.';
+        if(key==='address'&&!hasHouseNumber(raw))message='Укажите улицу и номер дома.';
+        if(bounds&&(!Number.isFinite(value)||value<bounds[0]||value>bounds[1]||(key!=='area'&&!Number.isInteger(value)))){
+          message='Введите '+(key==='area'?'':'целое ')+'число от '+bounds[0]+' до '+bounds[1]+'.';
+        }
+        if(message){error.textContent=message;field.focus();return;}
+        if(value!==f[key])changes[key]=value;
+      }
+      if(!Object.keys(changes).length)return close();
+      if(changes.address)changes.addressConfirmed=true;
+      return action(async()=>{await update(changes);delete current().editingAnswers;},'Обновляю подбор');
+    },'primary'),button('Отмена',close));
+  }
+  function changeAnswers(){
+    return button('Изменить ответы',()=>{current().editingAnswers=true;render();});
+  }
   function review(p,state){
     const f=state.fields,v=state.view;
     const application=applicationCard(p,node,{key:state.mode+'-review',title:'Проверьте заявку',
       address:f.address});
+    application.children[0].append(changeAnswers());
     if(state.mode==='home'&&v.offers.length){
       const plan=v.selectedPlan;
       const tariff=applicationSection(application);
@@ -478,6 +532,7 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
       }[f.profile??'other']));
       if(v.technicalCheckRequired)workplace.append(node('small','Специалист проверит техническую возможность и стоимость по адресу.'));
     }
+    if(v.selectedPlan)totals(application,v.selectedPlan,priceBreakdown(v.selectedPlan,f.replace));
     const visit=state.mode==='home'&&v.selectedPlan
       ? visitControls(applicationSection(application,'Когда удобно принять мастера?'),current().visitDraft??={},{node,row,input,button,save})
       : null;
@@ -488,7 +543,7 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
     name.autocomplete='name';
     name.oninput=()=>{current().contactName=name.value;save();};
     contact.oninput=()=>{current().contact=contact.value;save();};
-    const [consentWrap,consent]=check('Подтверждаю данные и передачу заявки специалисту',current().ticketConsent);
+    const [consentWrap,consent]=check('Подтверждаю данные и передачу заявки и переписки специалисту',current().ticketConsent);
     consent.onchange=()=>{current().ticketConsent=consent.checked;};contacts.append(consentWrap);
     if(current().ticketError){
       const error=node('p',current().ticketError);error.className='application-error';error.setAttribute('role','alert');contacts.append(error);
@@ -557,6 +612,7 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
         const plan=ticket.brief.plan;
         const tariff=applicationSection(application,plan.name);
         tariffMetrics(tariff,plan,{node,row});
+        if(ticket.brief.cost)totals(application,plan,ticket.brief.cost);
       }
       if(ticket.brief.visit){
         const visit=applicationSection(application,'Удобное время визита');
@@ -575,14 +631,20 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
         const summary=node('p',ticket.summary);summary.className='application-summary';details.append(summary);
       }
       const footer=row(application,'application-section application-receipt-footer');
+      if(state.publicId){
+        const link=node('a','Открыть заявку в очереди');
+        link.href='/specialist.html#'+state.publicId;link.target='_blank';link.rel='noopener';footer.append(link);
+      }
       footer.append(button('Новый подбор',()=>action(async()=>{delete current().live;await ensure(state.mode);render();}),'primary'));
       return;
     }
+    if((v.ready||v.next==='plan')&&current().editingAnswers){editAnswers(p,state);return;}
     if(v.next==='plan'||(v.ready&&current().editingPlan)){
       p.dataset.step='plan';
       tariffOptions(p,v.offers,lookupRouter(f.routerModel,f.router),{node,row,button,choose:id=>action(async()=>{
         await update({plan:id});delete current().editingPlan;
       },'Собираю карточку заявки')});
+      if(!v.ready)p.append(changeAnswers());
       if(v.ready)p.append(button('Вернуться к заявке',()=>{
         delete current().editingPlan;render();
       }));

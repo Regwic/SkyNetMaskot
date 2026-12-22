@@ -14,10 +14,11 @@ import {lookupRouter} from './public/router-check.mjs';
 const llm=createYandexAI();
 let servicePromise;
 async function getService(){
-  if(!servicePromise)servicePromise=createRuntimeStore().then(store=>createService({store,llm})).catch(error=>{servicePromise=undefined;throw error;});
+  if(!servicePromise)servicePromise=createRuntimeStore().then(store=>createService({store,llm,env:process.env.VERCEL_ENV==='preview'
+  ? {...process.env,SPECIALIST_WEBHOOK_URL:''}:process.env})).catch(error=>{servicePromise=undefined;throw error;});
   return servicePromise;
 }
-const files={'/':'index.html','/chat.html':'chat.html','/images/arni-home.webp':'images/arni-home.webp','/page-shell.js':'page-shell.js','/page-shell.css':'page-shell.css','/live.mjs':'live.mjs','/runtime-config.js':'runtime-config.js','/specialist.html':'specialist.html','/specialist.mjs':'specialist.mjs','/style.css':'style.css','/app.mjs':'app.mjs','/message-motion.mjs':'message-motion.mjs','/router-photo.mjs':'router-photo.mjs','/router-check.mjs':'router-check.mjs','/router-specs-data.mjs':'router-specs-data.mjs','/domain.mjs':'domain.mjs','/transport.mjs':'transport.mjs'};
+const files={'/manager.css':'manager.css','/':'index.html','/chat.html':'chat.html','/images/arni-home.webp':'images/arni-home.webp','/page-shell.js':'page-shell.js','/page-shell.css':'page-shell.css','/live.mjs':'live.mjs','/runtime-config.js':'runtime-config.js','/specialist.html':'specialist.html','/specialist.mjs':'specialist.mjs','/style.css':'style.css','/app.mjs':'app.mjs','/message-motion.mjs':'message-motion.mjs','/router-photo.mjs':'router-photo.mjs','/router-check.mjs':'router-check.mjs','/router-specs-data.mjs':'router-specs-data.mjs','/domain.mjs':'domain.mjs','/transport.mjs':'transport.mjs'};
 const types={html:'text/html',css:'text/css',mjs:'text/javascript',js:'text/javascript',css:'text/css',svg:'image/svg+xml',webp:'image/webp',jpg:'image/jpeg',png:'image/png',ttf:'font/ttf'};
 
 function json(res,status,data) {
@@ -109,7 +110,7 @@ export async function handler(req,res){
         if(req.method==='GET'&&path==='/api/operator/tickets')return json(res,200,await service.tickets());
         if(req.method==='POST'&&path==='/api/operator/update')return json(res,200,await service.operator(await body(req)));
       }
-      const routes={'/api/session':'create','/api/session/read':'read','/api/session/update':'update','/api/session/ticket':'ownTicket','/api/chat':'message','/api/ticket':'ticket','/api/vision':'plan'};
+      const routes={'/api/session':'create','/api/session/read':'read','/api/session/update':'update','/api/session/ticket':'ownTicket','/api/session/demo-status':'demoStatus','/api/chat':'message','/api/ticket':'ticket','/api/vision':'plan'};
       if(req.method==='POST'&&routes[path]){
         const service=await getService();
         const data=await body(req);

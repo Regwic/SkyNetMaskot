@@ -1,4 +1,4 @@
-import {formatVisit,ticketRefreshKey,ticketAccessPrefix,ticketReferenceInput} from './domain.mjs';
+import {money,formatVisit,ticketRefreshKey,ticketAccessPrefix,ticketReferenceInput} from './domain.mjs';
 
 const base=(window.LUCH_API_BASE||'').replace(/\/$/,'');
 const get=id=>document.getElementById(id);
@@ -24,7 +24,7 @@ function announce(message,error=false){
 }
 
 async function request(active,path,data){
- const url=active.key?'/api/operator/'+path:'/api/requests';
+ const url=active.key?'/api/operator/'+path:data?'/api/session/demo-status':'/api/requests';
  const response=await fetch(base+url,{
   method:data?'POST':'GET',
   cache:'no-store',
@@ -43,7 +43,7 @@ function signOut(message='',error=false){
   session.controller.abort();
   session=undefined;
  }
- login.hidden=false;controls.hidden=true;tickets.replaceChildren();
+ login.hidden=false;controls.hidden=true;tickets.replaceChildren();get('query').value='';
  document.title=queueTitle;
  announce(message,error);
  tokenInput.focus();
@@ -96,36 +96,57 @@ function ticketDetails(ticket){
  fact('Роутер',brief.equipment?.name);
  if(brief.equipment?.cableCeiling!=null)fact('Скорость по кабелю','до '+brief.equipment.cableCeiling+' Мбит/с');
  if(brief.equipment)fact('Оборудование',brief.replaceRouter?'Нужен роутер SkyNet':'Клиент оставляет свой роутер');
- content.append(facts);
- const addList=(title,items)=>{
+ if(brief.cost){
+  fact('Первый месяц',money(brief.cost.first));
+  fact('За первый год',money(brief.cost.year));
+  fact('Из них за роутер',money(brief.cost.equipment));
+  fact('Монтаж','Стоимость уточняется');
+ }
+ const analysis=element('section',undefined,'analysis');
+ analysis.append(element('h3','Сводка Арни'),element('small',ticket.summarySource==='template'?'По ответам клиента':'Подготовлено ИИ · проверьте по заявке'));
+ for(const [title,value] of [['Потребность',ticket.summary],['Рекомендация',ticket.recommendation],['Спросить при звонке',ticket.question]]){
+   if(value)analysis.append(element('strong',title),element('p',value));
+ }
+ content.append(facts,analysis);
+ function addList(title,items){
   if(!items?.length)return;
-  const questions=element('ul');
+  const section=element('section'),questions=element('ul');
   for(const item of items)questions.append(element('li',item));
-  content.append(element('h3',title),questions);
- };
+  section.append(element('h3',title),questions);content.append(section);
+ }
  addList('Требования',brief.requirements);
- if(ticket.summary&&ticket.summarySource!=='template')content.append(element('h3','Бриф Арни'),element('p',ticket.summary));
  addList('Что уточнить',brief.openQuestions);
+ if(ticket.conversation?.length){
+   const log=element('details',undefined,'history'),list=element('div');
+   log.append(element('summary','История переписки до отправки · '+ticket.conversation.length));
+   if(ticket.earlierOmitted)list.append(element('small','Сохранены последние 200 сообщений.'));
+   for(const {role,text} of ticket.conversation){
+     const client=role==='user',bubble=element('p',undefined,client?'client':'bot');
+     bubble.append(element('b',client?'Клиент':'Арни'),text);list.append(bubble);
+   }
+   log.append(list);content.append(log);
+ }
  return content;
+}
+
+function category(ticket){
+ return (ticket.brief?ticket.brief.company:ticket.subject==='Подключение для бизнеса')?'business':'home';
 }
 
 function ticketCard(active,ticket,externalDelivery){
  const article=element('article',undefined,'ticket');
  article.dataset.status=ticket.status;
- const head=element('div',undefined,'ticket-head');
- head.append(element('h2',active.key?ticket.brief.subject:ticket.subject),element('span',states[ticket.status],'badge'));
+ const details=element('details'),head=element('summary',undefined,'ticket-head');
+ const business=category(ticket)==='business',reference=ticket.publicId??ticket.id;
+ const title=element('span'),tariff=ticket.brief?.plan?.name??ticket.tariff;
+ title.append(element('strong',ticket.brief?.company?.name??ticket.contact?.name??(business?'Для бизнеса':'Для дома')),element('small','№ '+reference));
  const datetime=active.key?ticket.createdAt:ticket.date;
- const created=new Date(datetime);
- const formatter=active.key?dateFormat:dayFormat;
- const timestamp=element('time',Number.isNaN(created.getTime())?'':formatter.format(created));
+ const timestamp=element('time',(active.key?dateFormat:dayFormat).format(new Date(datetime)),'date');
  timestamp.dateTime=datetime;
- const meta=element('small');meta.append(timestamp,' · ',ticket.publicId??ticket.id);
- const details=element('details');
- details.append(element('summary','Открыть заявку'));
- article.append(head,meta,details);
+ head.append(title,element('span',tariff??'На расчёт','tariff'),timestamp,element('span',states[ticket.status],'badge'));
+ details.append(head);article.append(details);
  if(!active.key){
-  if(ticket.tariff)details.append(element('p','Тариф: '+ticket.tariff+' · '+ticket.speed+' Мбит/с'));
-  const hint=element('p','Полные сведения доступны в браузере, из которого отправили заявку, или в режиме менеджера.');
+  const hint=element('p',active.personalDemo?'Эта заявка отправлена из другого браузера. Подробности и переписка доступны только отправителю.':'Полные сведения доступны в браузере отправителя или после входа менеджера.','hint');
   details.append(hint);
   let loading=false,loaded=false;
   details.ontoggle=async()=>{
@@ -142,7 +163,9 @@ function ticketCard(active,ticket,externalDelivery){
     if(!response.ok)throw new Error('Не удалось открыть заявку.');
     const {ticket:owned}=await response.json();
     if(!details.isConnected)return;
+    title.firstElementChild.textContent=owned.brief.company?.name??owned.contact.name;
     details.replaceChildren(details.firstElementChild,ticketDetails({...owned,publicId:ticket.id}));
+    if(active.personalDemo)details.append(statusActions(active,owned,false,access));
     loaded=true;
    }catch{
     if(details.isConnected)hint.textContent='Не удалось загрузить полные сведения. Закройте заявку и откройте снова или воспользуйтесь режимом менеджера.';
@@ -150,7 +173,11 @@ function ticketCard(active,ticket,externalDelivery){
   };
   return article;
  }
- details.append(ticketDetails(ticket));
+ details.append(ticketDetails(ticket),statusActions(active,ticket,externalDelivery,{id:ticket.id}));
+ return article;
+}
+
+function statusActions(active,ticket,externalDelivery,credentials){
  const actions=element('div',undefined,'ticket-actions');
  const label=element('label','Статус заявки'),select=element('select');
  for(const [value,text] of Object.entries(states)){
@@ -158,7 +185,7 @@ function ticketCard(active,ticket,externalDelivery){
  }
  select.value=ticket.status;
  label.append(select);actions.append(label);
- select.onchange=()=>update(active,{id:ticket.id,status:select.value},select);
+ select.onchange=()=>update(active,{...credentials,status:select.value},select);
  if(externalDelivery){
   const sent=ticket.delivery?.status==='delivered';
   actions.append(element('small',sent?'Передано в CRM':'Ожидает передачи в CRM'));
@@ -167,8 +194,7 @@ function ticketCard(active,ticket,externalDelivery){
    retry.type='button';retry.onclick=()=>update(active,{id:ticket.id,retry:true},retry);actions.append(retry);
   }
  }
- details.append(actions);
- return article;
+ return actions;
 }
 
 function renderTickets(active,list,externalDelivery){
@@ -183,6 +209,7 @@ function renderTickets(active,list,externalDelivery){
    entry?.card.remove();
    entry={signature,card};active.rows.set(ticket.id,entry);
   }
+  entry.ticket=ticket;
   const current=tickets.children[index];
   if(current!==entry.card)tickets.insertBefore(entry.card,current??null);
  });
@@ -190,18 +217,72 @@ function renderTickets(active,list,externalDelivery){
   if(!nextIds.has(id)){card.remove();active.rows.delete(id);}
  }
  const incoming=list.filter(ticket=>ticket.status==='new').length;
- const count='Новые: '+incoming+' · Всего: '+list.length;
- if(get('counts').textContent!==count)get('counts').textContent=count;
+ filterList(active);
  document.title=(incoming?'('+incoming+') ':'')+queueTitle;
+}
+
+function filterList(active){
+ const query=get('query').value.trim().toLowerCase().replace(/^№\s*/,'');
+ const kind=get('kind').value,status=get('segments').querySelector('[aria-pressed=true]').dataset.filter;
+ let count=0;
+ for(const {card,ticket} of active.rows.values()){
+   const text=[ticket.publicId??ticket.id,ticket.tariff,ticket.brief?.plan?.name,ticket.brief?.address,
+     ticket.contact?.name,ticket.contact?.value,ticket.brief?.company?.name].join(' ').toLowerCase();
+   card.hidden=(status!=='all'&&ticket.status!==status)||(kind&&category(ticket)!==kind)||!text.includes(query);
+   if(!card.hidden)count++;
+ }
+ get('counts').textContent=count===active.rows.size?count:count+' из '+active.rows.size;
+ get('empty').hidden=count>0;
+ get('empty').textContent=active.rows.size?'По этим условиям заявок нет. Измените фильтры.':'Заявок пока нет. После отправки из чата первая заявка появится здесь.';
+}
+get('query').oninput=get('kind').onchange=()=>{if(session)filterList(session);};
+for(const button of get('segments').children)button.onclick=()=>{
+ for(const item of get('segments').children)item.setAttribute('aria-pressed',String(item===button));
+ if(session)filterList(session);
+};
+
+function bar(label,value,total){
+ const row=element('div',undefined,'bar'),track=element('div',undefined,'track'),fill=element('i');
+ fill.style.width=(100*value/(total||1))+'%';track.append(fill);
+ row.append(element('span',label),track,element('b',value));return row;
+}
+
+function showMetrics(stats,list){
+ const {annual,priced,sent,started,active,idle,stages}=stats;
+ get('annual').textContent=money(annual);
+ get('basis').textContent='Домашних заявок с расчётом — '+priced+'. Сумма за 12 месяцев с оборудованием, без монтажа.';
+ get('conversion').replaceChildren(started?Math.round(100*sent/started)+'%':'—',element('small',sent+' из '+started));
+ const fills=[sent,active].map(n=>{const fill=element('i');fill.style.width=(100*n/(started||1))+'%';return fill;});
+ get('funnel').replaceChildren(...fills);
+ get('progress').textContent='С заявкой — '+sent+' · Активны — '+active+' · Без ответа — '+idle;
+ const counts=new Map();
+ for(const ticket of list){
+  const name=ticket.brief?.plan?.name??ticket.tariff;
+  if(name)counts.set(name,(counts.get(name)??0)+1);
+ }
+ const plans=Array.from(counts).sort((a,b)=>b[1]-a[1]);
+ get('popular').replaceChildren(...(plans.length?plans.map(([name,value])=>bar(name,value,priced)): [element('p','Пока нет выбранных тарифов.')]));
+ get('idle-label').textContent='Где остановились клиенты · '+idle+' без ответа более 30 минут';
+ const labels={company:'Компания',address:'Адрес',needs:'Нагрузка',router:'Роутер',plan:'Тариф',review:'Оформление'};
+ get('stages').replaceChildren(...Object.entries(labels).map(([key,title])=>bar(title,stages[key]??0,idle)));
 }
 
 async function loadTickets(active){
  try{
   const result=await request(active,'tickets');
   if(active!==session)return;
+  active.personalDemo=result.personalDemo;
+  get('operator-mode').hidden=Boolean(result.personalDemo);
   renderTickets(active,result.tickets,result.externalDeliveryConfigured);
   login.hidden=true;controls.hidden=false;
-  announce(result.tickets.length?'Список обновляется автоматически.':'Заявок пока нет.');
+  showMetrics(result.analytics,result.tickets);
+  announce('Обновлено в '+new Date().toLocaleTimeString('ru-RU')+' · Автообновление');
+  const id=location.hash.slice(1);
+  if(!active.key&&id&&!active.opened&&active.rows.has(id)){
+    const card=active.rows.get(id).card;
+    card.querySelector('details').open=true;active.opened=true;
+    card.scrollIntoView({block:'start'});
+  }
  }catch(error){
   if(active!==session)return;
   if(active.key&&error.status===401){signOut('Проверьте ключ оператора.',true);return;}
@@ -267,6 +348,8 @@ window.addEventListener('storage',event=>{
 });
 
 if(operatorMode){
+ announce('Введите ключ, чтобы работать со всеми карточками.');
+ get('query').placeholder='Имя, номер или адрес';
  login.hidden=false;
  get('logout').hidden=false;
  get('operator-mode').textContent='Открытый список';

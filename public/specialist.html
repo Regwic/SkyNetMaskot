@@ -1,48 +1,38 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="data:,">
-<meta name="robots" content="noindex, nofollow"><title>Все заявки · Арни</title>
-<script>
-if(location.protocol==='file:'){
-  location.replace('https://skynetmascot.vercel.app/specialist.html'+location.search+location.hash);
-}
-</script>
-<style>
-:root{color-scheme:light;background:#f4f7f2;color:#1c2c23;font:16px/1.5 system-ui,sans-serif}
-*{box-sizing:border-box}body{margin:0}main{max-width:920px;margin:32px auto;padding:0 20px}
-h1,h2,h3,p{margin:0}h1{font-size:clamp(1.8rem,5vw,2.5rem);letter-spacing:-.035em}
-h2{font-size:1.2rem}h3{font-size:1rem}.hint,small,dt{color:#506158}
-header{margin-bottom:20px}label{display:grid;gap:4px}
-.page-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px}
-button,input,select{min-height:44px;padding:8px 12px;font:inherit;color:inherit;border:1px solid #c2d1c3;border-radius:8px;background:#fff}
-button{cursor:pointer}button:disabled,select:disabled{opacity:.6;cursor:wait}
-.primary{color:white;background:#2d5d1c;border-color:#2d5d1c;font-weight:650}
-a{color:#285a1a;text-underline-offset:3px}
-:focus-visible{outline:2px solid #438525;outline-offset:2px}
-.toolbar,.ticket-head,.ticket-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.toolbar label{flex:1 1 235px}.toolbar{align-items:end}#controls .actions{margin-inline-start:auto}
-#status{margin:16px 0;min-height:24px}#status[data-error]{color:#8a3a25}
-.ticket{padding:18px;margin:12px 0;background:#fff;border:1px solid #dce6dc;border-radius:14px;overflow-wrap:anywhere}
-.ticket-head{justify-content:space-between}.ticket[data-status="new"]{border-color:#a3c08e}
-.badge{border-radius:20px;padding:4px 10px;background:#edf2ed;color:#3b5240;font-size:.8125rem;font-weight:650}
-.ticket[data-status="new"] .badge{background:#e1f0d6;color:#2b541f}
-dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;margin:14px 0}
-dt{font-size:.8125rem}dd{margin:0;font-weight:550}
-details{margin:12px 0;padding:10px 12px;background:#f6f8f5;border-radius:8px}
-summary{cursor:pointer;font-weight:550}details p{margin:8px 0;white-space:pre-wrap}
-details ul{margin:8px 0;padding-inline-start:20px}
-.ticket-actions{align-items:end;margin-top:12px}.ticket-actions label{font-size:.875rem}
-[hidden]{display:none!important}
-@media(max-width:500px){main{margin:20px auto;padding:0 14px}.ticket{padding:14px}}
-</style></head><body>
-<main>
-  <header class="page-head"><div><h1>Все заявки</h1><p class="hint">Заявки на подключение для дома и бизнеса.</p></div><a id="operator-mode" href="?operator=1">Режим менеджера</a></header>
-  <form id="login" class="toolbar" hidden><label>Ключ оператора<input type="password" id="token" required autocomplete="off"></label><button class="primary">Открыть очередь</button></form>
-  <div id="controls" class="toolbar" hidden>
-    <strong id="counts"></strong>
-    <div class="toolbar actions"><button type="button" id="refresh">Обновить</button><button type="button" id="logout" hidden>Выйти</button></div>
-  </div>
-  <p id="status" role="status"></p>
-  <section id="tickets" aria-label="Входящие заявки"></section>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><meta name="robots" content="noindex, nofollow">
+<title>Заявки · Арни</title><link rel="stylesheet" href="/manager.css">
+</head><body>
+<nav><div class="shell"><div class="brand"><b>Sky<span>Net</span></b><span>Подключения</span></div>
+<div class="tools"><a id="operator-mode" href="?operator=1">Вход менеджера</a><button type="button" id="logout" hidden>Выйти</button>
+<a class="primary" href="/chat.html" target="_blank" rel="noopener">Открыть чат ↗</a></div></div></nav>
+<main class="shell">
+  <header><h1>Заявки</h1><p id="status" role="status">Загружаю очередь…</p></header>
+  <form id="login" hidden><label>Ключ менеджера<input type="password" id="token" required autocomplete="off"></label><button class="primary">Открыть очередь</button></form>
+  <section id="controls" hidden>
+    <div class="metrics">
+      <section class="revenue"><h2>Потенциал за первый год</h2><strong id="annual"></strong><p id="basis"></p></section>
+      <section><h2>От диалога до заявки</h2><strong id="conversion"></strong><div class="track" id="funnel"></div><p id="progress"></p></section>
+      <section><h2>Выбор тарифа</h2><div id="popular"></div></section>
+    </div>
+    <details class="dropoff"><summary id="idle-label"></summary><div id="stages"></div>
+      <p>Учитываем диалоги с первым ответом. После 30 минут без активности диалог без заявки попадает в этот список. Если клиент вернётся, статистика обновится.</p>
+    </details>
+    <div class="list-head"><h2>Очередь <span id="counts"></span></h2><button id="refresh" type="button">↻ Обновить</button></div>
+    <div class="filters">
+      <div id="segments" role="group" aria-label="Статус заявки">
+        <button data-filter="all" aria-pressed="true">Все</button>
+        <button data-filter="new">Новые</button>
+        <button data-filter="in_progress">В работе</button>
+        <button data-filter="completed">Завершены</button>
+      </div>
+      <select id="kind" aria-label="Тип заявки"><option value="">Дом и бизнес</option><option value="home">Для дома</option><option value="business">Для бизнеса</option></select>
+      <input id="query" type="search" aria-label="Поиск заявок" placeholder="Номер или тариф">
+    </div>
+    <section id="tickets" aria-label="Входящие заявки"></section>
+    <p id="empty" hidden></p>
+  </section>
 </main>
-<script src="/runtime-config.js"></script><script type="module" src="/specialist.mjs"></script></body></html>
+<script src="/runtime-config.js"></script><script type="module" src="/specialist.mjs"></script>
+</body></html>

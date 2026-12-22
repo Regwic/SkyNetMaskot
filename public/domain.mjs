@@ -137,3 +137,30 @@ export const demoCompanies={
   '7800000002':{name:'Студия «Сетка»',profile:'studio',activity:'Дизайн-студия',demo:true,okved:'74.10'},
   '7800000010':{name:'Ресторан «Маяк»',profile:'restaurant',activity:'Ресторан',demo:true,okved:'56.10'}
 };
+
+export function selectionReply(state,fields){
+    const f={...state.fields,...fields};
+    const sector=state.view.business?.sector;
+    if(fields.companyConfirmed)return 'Подтверждаю компанию: '+(f.name??f.inn)+(sector?' · '+sector:'');
+    const labels={inn:'ИНН',name:'Компания',address:'Адрес',people:'Человек дома',calls:'Одновременные видеозвонки',video:'Фильмы в 4K',games:'Загрузка больших игр',routerModel:'Роутер',
+      ...businessLoad[f.profile],...state.view.business,sector:'Сфера деятельности',area:'Площадь',zones:'Зоны помещения'};
+    return Object.entries(fields).map(([key,value])=>{
+      if(key==='companyConfirmed'&&!value)return 'Уточнить компанию или сферу деятельности';
+      if(key==='plan')return 'Выбираю тариф «'+plans[value].name+'» · '+plans[value].speed+' Мбит/с';
+      if(key==='replace')return value?'Добавить роутер '+routers.new.name:'Оставить свой роутер';
+      if(!labels[key])return '';
+      const text=typeof value==='boolean'?(value?'Да':'Нет'):String(value);
+      return labels[key]+': '+text+(key==='area'?' м²':'');
+    }).filter(Boolean).join('\n');
+  }
+
+export const money=value=>value.toLocaleString('ru-RU')+' ₽';
+
+export function priceBreakdown(plan,replace=false){
+  if(!plan)return null;
+  const equipment=replace?routers.new.price:0;
+  const months=Math.min(plan.months??0,12);
+  const monthly=plan.after??plan.price;
+  const service=plan.price*months+monthly*(12-months);
+  return {first:plan.price+equipment,equipment,service,year:service+equipment,monthly};
+}
