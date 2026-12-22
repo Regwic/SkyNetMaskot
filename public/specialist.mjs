@@ -1,4 +1,4 @@
-import {money,formatVisit,ticketRefreshKey,ticketAccessPrefix,ticketReferenceInput} from './domain.mjs';
+import {priceBreakdown,money,formatVisit,ticketRefreshKey,ticketAccessPrefix,ticketReferenceInput} from './domain.mjs';
 
 const base=(window.LUCH_API_BASE||'').replace(/\/$/,'');
 const get=id=>document.getElementById(id);
@@ -96,14 +96,15 @@ function ticketDetails(ticket){
  fact('Роутер',brief.equipment?.name);
  if(brief.equipment?.cableCeiling!=null)fact('Скорость по кабелю','до '+brief.equipment.cableCeiling+' Мбит/с');
  if(brief.equipment)fact('Оборудование',brief.replaceRouter?'Нужен роутер SkyNet':'Клиент оставляет свой роутер');
- if(brief.cost){
-  fact('Первый месяц',money(brief.cost.first));
-  fact('За первый год',money(brief.cost.year));
-  fact('Из них за роутер',money(brief.cost.equipment));
+ const cost=brief.cost??priceBreakdown(brief.plan,brief.replaceRouter);
+ if(cost){
+  fact('Первый месяц',money(cost.first));
+  fact('За первый год',money(cost.year));
+  fact('Из них за роутер',money(cost.equipment));
   fact('Монтаж','Стоимость уточняется');
  }
  const analysis=element('section',undefined,'analysis');
- analysis.append(element('h3','Сводка Арни'),element('small',ticket.summarySource==='template'?'По ответам клиента':'Подготовлено ИИ · проверьте по заявке'));
+ analysis.append(element('h3','Сводка Арни'),element('small',['ai_gateway','yandex_ai_studio'].includes(ticket.summarySource)?'Подготовлено ИИ · проверьте по заявке':'По ответам клиента'));
  for(const [title,value] of [['Потребность',ticket.summary],['Рекомендация',ticket.recommendation],['Спросить при звонке',ticket.question]]){
    if(value)analysis.append(element('strong',title),element('p',value));
  }

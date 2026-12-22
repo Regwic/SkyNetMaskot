@@ -110,15 +110,15 @@ export async function handler(req,res){
         if(req.method==='GET'&&path==='/api/operator/tickets')return json(res,200,await service.tickets());
         if(req.method==='POST'&&path==='/api/operator/update')return json(res,200,await service.operator(await body(req)));
       }
-      const routes={'/api/session':'create','/api/session/read':'read','/api/session/update':'update','/api/session/ticket':'ownTicket','/api/session/demo-status':'demoStatus','/api/chat':'message','/api/ticket':'ticket','/api/vision':'plan'};
+      const routes={'/api/session':'create','/api/session/read':'read','/api/session/update':'update','/api/session/ticket':'ownTicket','/api/session/brief':'brief','/api/session/demo-status':'demoStatus','/api/chat':'message','/api/ticket':'ticket','/api/vision':'plan'};
       if(req.method==='POST'&&routes[path]){
         const service=await getService();
         const data=await body(req);
         if(!data||typeof data!=='object'||Array.isArray(data))return json(res,422,{error:'Некорректный запрос'});
-        if(path==='/api/ticket'){
+        if(path==='/api/ticket'||path==='/api/session/brief'){
           // Runtime OIDC is request-scoped. Do not retain it in the shared service or the submitted data.
           const token=process.env.VERCEL_ENV==='preview'?req.headers['x-vercel-oidc-token']:undefined;
-          return json(res,200,await service.ticket(data,token));
+          return json(res,200,await service[routes[path]](data,token));
         }
         return json(res,200,await service[routes[path]](path==='/api/session'?data.mode:data));
       }

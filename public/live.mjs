@@ -177,7 +177,7 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
     }
     const result=await request('session',{mode});
     s.live=result;s.messages=[['bot',mode==='home'?homeGreeting:businessGreeting]];
-    delete s.applicationMessages;delete s.ticketConsent;
+    delete s.applicationMessages;delete s.ticketConsent;delete s.briefPreview;
     delete s.innDraft;delete s.editingInn;delete s.companyNameDraft;
     delete s.editingPlan;delete s.editingAnswers;delete s.editingRouter;
     save();
@@ -536,6 +536,21 @@ export async function createLiveFlow({get,current,save,say,node,button,row,card,
     const visit=state.mode==='home'&&v.selectedPlan
       ? visitControls(applicationSection(application,'Когда удобно принять мастера?'),current().visitDraft??={},{node,row,input,button,save})
       : null;
+    const preview=applicationSection(application);
+    const cached=current().briefPreview;
+    if(cached?.revision===state.revision&&cached.sessionId===state.sessionId){
+      const {summary,recommendation,question,summarySource}=cached.analysis;
+      preview.append(node('h3','Сводка для менеджера'),
+        node('small',summarySource==='template'?'По вашим ответам':'Подготовлено ИИ · проверьте детали'),
+        node('p',summary),node('p',recommendation),node('p','Вопрос для звонка: '+question));
+    }else{
+      preview.append(button('Показать сводку для менеджера',()=>action(async()=>{
+        const result=await request('session/brief',credentials());
+        state.revision=result.revision;
+        current().briefPreview={...result,sessionId:state.sessionId};
+        save();
+      },'Готовлю сводку по вашим ответам')));
+    }
     const contacts=applicationSection(application,'Контакты');
     const fields=row(contacts,'fields application-contact-fields');
     const name=fieldControl(fields,'contactName','Как к вам обращаться',current().contactName);
