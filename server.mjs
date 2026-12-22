@@ -115,6 +115,11 @@ export async function handler(req,res){
         const service=await getService();
         const data=await body(req);
         if(!data||typeof data!=='object'||Array.isArray(data))return json(res,422,{error:'Некорректный запрос'});
+        if(path==='/api/ticket'){
+          // Runtime OIDC is request-scoped. Do not retain it in the shared service or the submitted data.
+          const token=process.env.VERCEL_ENV==='preview'?req.headers['x-vercel-oidc-token']:undefined;
+          return json(res,200,await service.ticket(data,token));
+        }
         return json(res,200,await service[routes[path]](path==='/api/session'?data.mode:data));
       }
       if(process.env.VERCEL)return json(res,404,{error:'Маршрут не найден'});
